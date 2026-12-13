@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "DSH-Bamboo",
+    "description": "通过 USB 串口将本机时间和 DSH Agent 状态同步到配套的桌面机器人。在「设置 → DSH-Bamboo」中查看连接状态、切换会话或连接模拟器。"
+  }
+}

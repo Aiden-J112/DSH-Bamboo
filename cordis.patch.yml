@@ -1,0 +1,7 @@
+- insert:
+    - id: dsh-bamboo
+      name: dsh-bamboo
+      config:
+        sessionId: ''
+        simulate: false
+        autoStart: true

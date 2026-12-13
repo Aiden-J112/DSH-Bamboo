@@ -1,0 +1,343 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { createBridge, DEFAULT_CONFIG } from '../lib/bridge.js'
+import { createFakeClock, createFakeTransport } from './support/fake-clock.js'
+
+const HELLO = '{"v":1,"type":"hello","device":"stackchan","fw":"0.1.0"}\n'
+const PONG = '{"v":1,"type":"pong"}\n'
+
+function sourceOf(...snapshots) {
+  const queue = [...snapshots]
+  return {
+    reads: 0,
+    read() {
+      this.reads += 1
+      return Promise.resolve(queue.length > 0 ? queue.shift() : snapshots[snapshots.length - 1] ?? null)
+    },
+    subscribe() {
+      return () => {}
+    },
+  }
+}
+
+function setup({ ports = ['COM9'], snapshots = [{ sessionId: 's1', running: false, pendingInput: [], seq: 1 }], config = {}, start = 0, readLocalTime } = {}) {
+  const clock = createFakeClock(start)
+  const opened = []
+  const links = {
+    async listCandidates() {
+      return ports.map((path) => ({ path }))
+    },
+    async open(candidate) {
+      const transport = createFakeTransport({ path: candidate.path })
+      opened.push(transport)
+      return transport
+    },
+  }
+  const source = sourceOf(...snapshots)
+  const statuses = []
+  const bridge = createBridge({
+    links,
+    source,
+    clock,
+    readLocalTime,
+    config: { ...DEFAULT_CONFIG, ...config },
+    onStatus: (status) => statuses.push(status),
+  })
+  return { bridge, clock, opened, source, statuses }
+}
+
+test('启动后扫描候选端口并发送握手探测', async () => {
+  const { bridge, clock, opened } = setup()
+  bridge.start()
+  await clock.advance(0)
+  assert.equal(opened.length, 1)
+  assert.deepEqual(opened[0].writes()[0], { v: 1, type: 'hello' })
+})
+
+test('没有 Agent 会话时，握手也会校时并同步空闲快照', async (t) => {
+  const originalZone = process.env.TZ
+  t.after(() => {
+    if (originalZone === undefined) delete process.env.TZ
+    else process.env.TZ = originalZone
+  })
+  process.env.TZ = 'Asia/Kathmandu'
+  const start = Date.parse('2026-12-31T20:15:00.123Z')
+  const { bridge, clock, opened } = setup({ snapshots: [null], start })
+  bridge.start()
+  await clock.advance(0)
+  opened[0].receive(HELLO)
+  await clock.advance(0)
+  const messages = opened[0].writes()
+  assert.deepEqual(messages[0], { v: 1, type: 'hello' })
+  assert.equal(messages[1].type, 'hello-ack')
+  assert.deepEqual(messages[2], { v: 1, type: 'clock-sync', unixMs: start, utcOffsetMinutes: 345 })
+  assert.deepEqual(opened[0].written[1].trimEnd().split('\n').map(JSON.parse), messages.slice(1, 3))
+  assert.equal(messages[3].type, 'state')
+  assert.equal(messages[3].phase, 'idle')
+  assert.equal(bridge.getStatus().kind, 'connected')
+})
+
+test('握手成功后状态变化立即推送', async () => {
+  const { bridge, clock, opened } = setup({
+    snapshots: [
+      { sessionId: 's1', running: false, pendingInput: [], seq: 1 },
+      { sessionId: 's1', running: true, pendingInput: [], seq: 2 },
+    ],
+  })
+  bridge.start()
+  await clock.advance(0)
+  opened[0].receive(HELLO)
+  await clock.advance(0)
+  await clock.advance(1000)
+  const states = opened[0].writes().filter((m) => m.type === 'state')
+  assert.equal(states.at(-1).phase, 'working')
+})
+
+test('版本不兼容时报告具体原因并关闭端口', async () => {
+  const { bridge, clock, opened, statuses } = setup()
+  bridge.start()
+  await clock.advance(0)
+  opened[0].receive('{"v":2,"type":"hello","device":"stackchan"}\n')
+  await clock.advance(0)
+  assert.equal(opened[0].isClosed(), true)
+  assert.deepEqual(opened[0].writes().map((message) => message.type), ['hello'])
+  assert.equal(bridge.getStatus().kind, 'incompatible')
+  assert.match(bridge.getStatus().message, /2/)
+  assert.ok(statuses.length > 0)
+})
+
+test('不认识的设备不会被当成机器人', async () => {
+  const { bridge, clock, opened } = setup()
+  bridge.start()
+  await clock.advance(0)
+  opened[0].receive('{"v":1,"type":"hello","device":"printer"}\n')
+  await clock.advance(0)
+  assert.equal(opened[0].isClosed(), true)
+  assert.deepEqual(opened[0].writes().map((message) => message.type), ['hello'])
+  assert.notEqual(bridge.getStatus().kind, 'connected')
+})
+
+test('端口被占用时报 busy，并记录路径', async () => {
+  const clock = createFakeClock()
+  const busy = Object.assign(new Error('Access denied'), { code: 'EACCES' })
+  const bridge = createBridge({
+    links: {
+      async listCandidates() { return [{ path: 'COM9' }] },
+      async open() { throw busy },
+    },
+    source: sourceOf({ sessionId: 's1', running: false, pendingInput: [], seq: 1 }),
+    clock,
+    config: DEFAULT_CONFIG,
+    onStatus() {},
+  })
+  bridge.start()
+  await clock.advance(0)
+  assert.equal(bridge.getStatus().kind, 'busy')
+  assert.equal(bridge.getStatus().path, 'COM9')
+})
+
+test('握手超时会关掉端口并重新扫描', async () => {
+  const { bridge, clock, opened } = setup()
+  bridge.start()
+  await clock.advance(0)
+  assert.equal(opened.length, 1)
+  await clock.advance(DEFAULT_CONFIG.handshakeTimeoutMs + 1)
+  assert.equal(opened[0].isClosed(), true)
+  await clock.advance(DEFAULT_CONFIG.scanIntervalMs)
+  assert.equal(opened.length, 2)
+})
+
+test('拔线后回到扫描，重连时重新校时并同步快照，不补播收工', async () => {
+  const { bridge, clock, opened } = setup({
+    snapshots: [
+      { sessionId: 's1', running: true, pendingInput: [], seq: 1 },
+      { sessionId: 's1', running: false, pendingInput: [], seq: 2 },
+    ],
+  })
+  bridge.start()
+  await clock.advance(0)
+  opened[0].receive(HELLO)
+  await clock.advance(0)
+  opened[0].close()
+  await clock.advance(0)
+  assert.equal(bridge.getStatus().kind, 'disconnected')
+  await clock.advance(DEFAULT_CONFIG.scanIntervalMs)
+  assert.equal(opened.length, 2)
+  opened[1].receive(HELLO)
+  await clock.advance(0)
+  const messages = opened[1].writes()
+  assert.deepEqual(messages.map((message) => message.type), ['hello', 'hello-ack', 'clock-sync', 'state'])
+  assert.equal(messages[2].unixMs, clock.now())
+  assert.equal(messages.filter((m) => m.type === 'event').length, 0)
+  assert.equal(messages.at(-1).type, 'state')
+  assert.equal(messages.at(-1).phase, 'idle')
+})
+
+test('设备主动重新握手时重发 ack、时间和快照', async () => {
+  const { bridge, clock, opened } = setup()
+  bridge.start()
+  await clock.advance(0)
+  opened[0].receive('{"v":1,"type":"hello","device":"stackchan","bootId":10}\n')
+  await clock.advance(0)
+  const before = opened[0].writes().length
+  await clock.advance(200)
+  opened[0].receive('{"v":1,"type":"hello","device":"stackchan","bootId":11}\n')
+  await clock.advance(0)
+  const after = opened[0].writes().slice(before)
+  assert.deepEqual(after.map((message) => message.type), ['hello-ack', 'clock-sync', 'state'])
+  assert.equal(after[1].unixMs, 200)
+})
+
+test('上电通知和探测响应属于同一次握手，只校时一次', async () => {
+  const { bridge, clock, opened } = setup()
+  const hello = '{"v":1,"type":"hello","device":"stackchan","bootId":27}\n'
+  bridge.start()
+  await clock.advance(0)
+  opened[0].receive(hello + hello)
+  await clock.advance(0)
+  opened[0].receive(hello)
+  await clock.advance(0)
+  assert.deepEqual(opened[0].writes().map((message) => message.type), ['hello', 'hello-ack', 'clock-sync', 'state'])
+})
+
+test('握手和校时写入完成后才发送会话快照', async () => {
+  const { bridge, clock, opened } = setup()
+  bridge.start()
+  await clock.advance(0)
+  const transport = opened[0]
+  const write = transport.write
+  let finishHandshake
+  const pendingHandshake = new Promise((resolve) => { finishHandshake = resolve })
+  transport.write = async (chunk) => {
+    if (JSON.parse(chunk.split('\n')[0]).type === 'hello-ack') await pendingHandshake
+    await write(chunk)
+  }
+  transport.receive(HELLO)
+  await clock.advance(0)
+  assert.deepEqual(transport.writes().map((message) => message.type), ['hello'])
+  finishHandshake()
+  await clock.advance(0)
+  assert.deepEqual(transport.writes().map((message) => message.type), ['hello', 'hello-ack', 'clock-sync', 'state'])
+})
+
+test('不重启插件，重新握手也会读取新的系统时区', async () => {
+  const unixMs = Date.parse('2026-12-31T20:00:00Z')
+  let utcOffsetMinutes = 480
+  const { bridge, clock, opened } = setup({
+    readLocalTime: async () => ({ unixMs, utcOffsetMinutes }),
+  })
+  bridge.start()
+  await clock.advance(0)
+  opened[0].receive(HELLO)
+  await clock.advance(0)
+  utcOffsetMinutes = -480
+  opened[0].receive(HELLO)
+  await clock.advance(0)
+  const times = opened[0].writes().filter((message) => message.type === 'clock-sync')
+  assert.deepEqual(times, [
+    { v: 1, type: 'clock-sync', unixMs, utcOffsetMinutes: 480 },
+    { v: 1, type: 'clock-sync', unixMs, utcOffsetMinutes: -480 },
+  ])
+})
+
+test('空闲时定期发心跳，收到 pong 保持在线', async () => {
+  const { bridge, clock, opened } = setup()
+  bridge.start()
+  await clock.advance(0)
+  opened[0].receive(HELLO)
+  await clock.advance(0)
+  const baseline = opened[0].writes().length
+  await clock.advance(DEFAULT_CONFIG.pingIntervalMs)
+  assert.deepEqual(opened[0].writes().slice(baseline).map((message) => message.type), ['ping'])
+  opened[0].receive(PONG)
+  await clock.advance(DEFAULT_CONFIG.pingIntervalMs)
+  assert.equal(bridge.getStatus().kind, 'connected')
+})
+
+test('长时间收不到任何数据判定失联并重新扫描', async () => {
+  const { bridge, clock, opened } = setup()
+  bridge.start()
+  await clock.advance(0)
+  opened[0].receive(HELLO)
+  await clock.advance(0)
+  assert.equal(bridge.getStatus().kind, 'connected')
+  await clock.advance(DEFAULT_CONFIG.lostTimeoutMs + DEFAULT_CONFIG.pingIntervalMs + 1)
+  assert.notEqual(bridge.getStatus().kind, 'connected')
+  assert.equal(opened[0].isClosed(), true)
+})
+
+test('切换观察会话时用新会话快照重新对齐', async () => {
+  const { bridge, clock, opened, source } = setup({
+    snapshots: [
+      { sessionId: 's1', running: true, pendingInput: [], seq: 1 },
+      { sessionId: 's2', running: false, pendingInput: [], seq: 9 },
+    ],
+  })
+  bridge.start()
+  await clock.advance(0)
+  opened[0].receive(HELLO)
+  await clock.advance(0)
+  await clock.advance(1000)
+  bridge.setSession('s2')
+  await clock.advance(1000)
+  const states = opened[0].writes().filter((m) => m.type === 'state')
+  assert.equal(states.at(-1).sessionId, 's2')
+  assert.equal(states.at(-1).phase, 'idle')
+  assert.equal(source.reads >= 2, true)
+})
+
+test('停止后关闭端口并清空定时器', async () => {
+  const { bridge, clock, opened } = setup()
+  bridge.start()
+  await clock.advance(0)
+  opened[0].receive(HELLO)
+  await clock.advance(0)
+  bridge.stop()
+  assert.equal(opened[0].isClosed(), true)
+  assert.equal(clock.pending(), 0)
+  assert.equal(bridge.getStatus().kind, 'stopped')
+})
+
+test('状态快照携带端口、设备和固件版本供界面显示', async () => {
+  const { bridge, clock, opened } = setup()
+  bridge.start()
+  await clock.advance(0)
+  opened[0].receive(HELLO)
+  await clock.advance(0)
+  const status = bridge.getStatus()
+  assert.equal(status.path, 'COM9')
+  assert.equal(status.device, 'stackchan')
+  assert.equal(status.fw, '0.1.0')
+})
+
+test('异步写入被拒绝时回到断线状态，而不是变成未处理的拒绝', async () => {
+  const clock = createFakeClock()
+  let transport = null
+  const bridge = createBridge({
+    links: {
+      async listCandidates() { return [{ path: 'COM9' }] },
+      async open() {
+        transport = createFakeTransport({ path: 'COM9' })
+        return transport
+      },
+    },
+    source: { async read() { return { sessionId: 's1', running: false, pendingInput: [], seq: 1 } } },
+    clock,
+    config: DEFAULT_CONFIG,
+    onStatus() {},
+  })
+
+  bridge.start()
+  await clock.advance(0)
+  transport.receive(HELLO)
+  await clock.advance(0)
+
+  // 让端口进入「写入必定失败」的状态，再推进心跳。
+  const failing = { write: () => Promise.reject(new Error('device gone')) }
+  transport.write = failing.write
+  await clock.advance(DEFAULT_CONFIG.pingIntervalMs)
+  await new Promise((resolve) => setTimeout(resolve, 10))
+  assert.notEqual(bridge.getStatus().kind, 'connected')
+  bridge.stop()
+})
