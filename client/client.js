@@ -332,12 +332,13 @@ window.__ModuleLoader__.load({
         const [wifiSsid, setWifiSsid] = useState('')
         const mounted = useRef(true)
 
-        const refresh = useCallback(async () => {
+        const refresh = useCallback(async (clearError = false) => {
           try {
             const results = await Promise.all([call('status', {}), call('sessions', {})])
             if (!mounted.current) return
             setStatus(results[0])
             setSessions(results[1] && Array.isArray(results[1].items) ? results[1].items : [])
+            if (clearError) setError(null)
           } catch (failure) {
             if (!mounted.current) return
             setError(failure && failure.message ? failure.message : String(failure))
@@ -380,7 +381,7 @@ window.__ModuleLoader__.load({
           busy,
           error,
           t: translate,
-          onRefresh: () => { void refresh() },
+          onRefresh: () => { void refresh(true) },
           onSelect: (sessionId) => { void act('select', { sessionId }) },
           onRescan: () => { void act('rescan', {}) },
           onBrightness: level => { void act('brightness', { level }) },
