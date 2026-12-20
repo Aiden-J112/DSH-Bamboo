@@ -378,3 +378,50 @@ test('异步写入被拒绝时回到断线状态，而不是变成未处理的�
   assert.notEqual(bridge.getStatus().kind, 'connected')
   bridge.stop()
 })
+test('写入失败时读回设备档位，纠正前一笔确认丢失后的设置显示', async () => {
+  const { bridge, clock, opened } = setup()
+  bridge.start()
+  await clock.advance(0)
+  const usb = opened[0]
+  usb.receive(panelHello)
+  await clock.advance(0)
+
+  const unconfirmed = assert.rejects(bridge.setBrightness(2), /未确认/)
+  await clock.advance(3000)
+  await unconfirmed
+  assert.equal(bridge.getStatus().brightness, 1)
+
+  const failed = assert.rejects(bridge.setBrightness(0), /未保存/)
+  const { id } = usb.writes().at(-1)
+  usb.receive(JSON.stringify({ v: 1, type: 'brightness-ack', id, level: 2 }) + '\n')
+  await failed
+  assert.equal(bridge.getStatus().brightness, 2)
+})
+
+test('设备重启和 USB 重连后读回新握手的档位，忽略旧确认', async () => {
+  const { bridge, clock, opened } = setup()
+  const hello = (bootId, brightness) => JSON.stringify({ ...JSON.parse(HELLO), bootId, brightness }) + '\n'
+  bridge.start()
+  await clock.advance(0)
+  const usb = opened[0]
+  usb.receive(hello(1, 1))
+  await clock.advance(0)
+  assert.equal(bridge.getStatus().brightness, 1)
+
+  const interrupted = assert.rejects(bridge.setBrightness(2), /重启/)
+  const { id } = usb.writes().at(-1)
+  const oldAck = JSON.stringify({ v: 1, type: 'brightness-ack', id, level: 2 }) + '\n'
+  usb.receive(hello(2, 0))
+  await interrupted
+  await clock.advance(0)
+  usb.receive(oldAck)
+  assert.equal(bridge.getStatus().brightness, 0)
+
+  usb.close()
+  assert.equal(bridge.getStatus().brightness, null)
+  await clock.advance(DEFAULT_CONFIG.scanIntervalMs)
+  opened[1].receive(hello(2, 0))
+  await clock.advance(0)
+  usb.receive(oldAck)
+  assert.equal(bridge.getStatus().brightness, 0)
+})
