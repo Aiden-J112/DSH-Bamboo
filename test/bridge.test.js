@@ -21,12 +21,12 @@ function sourceOf(...snapshots) {
   }
 }
 
-function setup({ ports = ['COM9'], snapshots = [{ sessionId: 's1', running: false, pendingInput: [], seq: 1 }], config = {}, start = 0, readLocalTime } = {}) {
+function setup({ ports = ['COM9'], kind = 'serial', snapshots = [{ sessionId: 's1', running: false, pendingInput: [], seq: 1 }], config = {}, start = 0, readLocalTime } = {}) {
   const clock = createFakeClock(start)
   const opened = []
   const links = {
     async listCandidates() {
-      return ports.map((path) => ({ path }))
+      return ports.map((path) => ({ path, kind }))
     },
     async open(candidate) {
       const transport = createFakeTransport({ path: candidate.path })
@@ -46,6 +46,43 @@ function setup({ ports = ['COM9'], snapshots = [{ sessionId: 's1', running: fals
   })
   return { bridge, clock, opened, source, statuses }
 }
+
+const panelHello = JSON.stringify({ ...JSON.parse(HELLO), brightness: 1, bootId: 42 }) + '\n'
+test('亮度仅在 USB 设备匹配确认后更新，拒绝非法值和并发写入', async () => {
+  const { bridge, clock, opened } = setup()
+  bridge.start()
+  await clock.advance(0)
+  const usb = opened[0]
+  usb.receive(panelHello)
+  await clock.advance(0)
+  await assert.rejects(bridge.setBrightness(3))
+  const saved = bridge.setBrightness(2)
+  const cmd = usb.writes().at(-1)
+  assert.equal(cmd.type, 'brightness')
+  await assert.rejects(bridge.setBrightness(0))
+  const ack = { v: 1, type: 'brightness-ack', level: 2 }
+  usb.receive(JSON.stringify({ ...ack, id: cmd.id + 1 }) + '\n')
+  assert.equal(bridge.getStatus().brightness, 1)
+  usb.receive(JSON.stringify({ ...ack, id: cmd.id }) + '\n')
+  await saved
+  assert.equal(bridge.getStatus().brightness, 2)
+  const failed = assert.rejects(bridge.setBrightness(0), /未确认/)
+  await clock.advance(3000)
+  await failed
+  assert.equal(bridge.getStatus().brightness, 2)
+  const interrupted = assert.rejects(bridge.setBrightness(1), /断开/)
+  usb.close()
+  await interrupted
+})
+
+test('模拟端不能写亮度', async () => {
+  const { bridge, clock, opened } = setup({ kind: 'pipe' })
+  bridge.start()
+  await clock.advance(0)
+  opened[0].receive(panelHello)
+  await clock.advance(0)
+  await assert.rejects(bridge.setBrightness(2))
+})
 
 test('启动后扫描候选端口并发送握手探测', async () => {
   const { bridge, clock, opened } = setup()

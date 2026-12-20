@@ -17,6 +17,8 @@ window.__ModuleLoader__.load({
     const zh = {
       section: 'DSH-Bamboo',
       cardTitle: 'USB 串口同步',
+      brightness: '屏幕亮度 · 自动保存到设备',
+      dim: '暗淡', standard: '标准', bright: '明亮',
       intro: '用一根 USB 数据线把机器人接在电脑上，插件会把 DSH 的工作状态发过去。不用单独开助手，也不用选串口。',
       connection: '连接情况',
       session: '观察的会话',
@@ -58,6 +60,8 @@ window.__ModuleLoader__.load({
     const en = {
       section: 'DSH-Bamboo',
       cardTitle: 'USB state sync',
+      brightness: 'Brightness · saved to device',
+      dim: 'Dim', standard: 'Standard', bright: 'Bright',
       intro: 'Plug the robot into this computer with a USB cable and the plugin sends DSH work state over serial. No separate helper and no port picking.',
       connection: 'Connection',
       session: 'Watched session',
@@ -205,6 +209,14 @@ window.__ModuleLoader__.load({
           )
         ),
 
+        Number.isInteger(connection.brightness) ? h('div', { style: styles.block },
+          h('label', null, h('div', { style: styles.blockTitle }, t('brightness')),
+            h('select', {
+              style: styles.select, disabled: busy, value: connection.brightness,
+              onChange: e => props.onBrightness(Number(e.target.value)),
+            }, ['dim', 'standard', 'bright'].map((key, i) => h('option', { key, value: i }, t(key))))
+          )
+        ) : null,
         h('div', { style: styles.block },
           h('div', { style: styles.blockTitle }, text(t, 'session', 'Session')),
           h('select', {
@@ -315,6 +327,7 @@ window.__ModuleLoader__.load({
           onRefresh: () => { void refresh() },
           onSelect: (sessionId) => { void act('select', { sessionId }) },
           onRescan: () => { void act('rescan', {}) },
+          onBrightness: level => { void act('brightness', { level }) },
           onSimulate: (enabled) => { void act('simulate', { enabled }) },
         })
       }
