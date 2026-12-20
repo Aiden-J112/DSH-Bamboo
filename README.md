@@ -18,6 +18,10 @@ dsh plugin --profile desktop add https://github.com/Aiden-J112/DSH-Bamboo/releas
 
 以后照常打开 DSH 即可。默认自动跟随一个活跃会话，也可以在设置中指定会话。只想校时的话，无需切换机器人模式。
 
+## 首次验证无线配网
+
+配套开发版固件通过 USB 连接后，设置页会显示 **2.4 GHz Wi-Fi 配置**。刷新设备可见网络，选中家里的 2.4 GHz 网络，并输入密码后确认。保持 USB 数据线连接，直到页面提示设备已保存配置。Windows 当前连接的 Wi-Fi 在设备扫描结果中时会优先选中。验证失败后可检查密码、电脑和设备是否能在局域网互访，再通过 USB 重试。
+
 ## 如果安装或连接遇到问题
 
 - **找不到 dsh 命令，或 GitHub 下载失败**　下载 [v0.2.0 源码 ZIP](https://github.com/Aiden-J112/DSH-Bamboo/archive/refs/tags/v0.2.0.zip)，解压到长期保留的位置。在 DSH「插件 → 添加插件 → 本地目录」中选择直接包含 `package.json` 的文件夹并启用。安装后保留该文件夹。

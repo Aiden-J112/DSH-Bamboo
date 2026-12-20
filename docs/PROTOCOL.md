@@ -140,3 +140,29 @@
 `tools/simulator.mjs` 连命名管道 `\\.\pipe\dsh-bamboo`（其它平台是 `$TMPDIR/dsh-bamboo.sock`），发 `hello`、回 `pong`，把收到的每一行打印出来。
 
 它和真板走同一套消息，所以「会话状态 → 消息」这一段可以在硬件到货前验证完；真板到手后只需把串口目标换掉。
+
+## 首次 USB 配网与无线验证
+
+配网使用支持 `wifiSetup: true` 的固件。用数据线连接，在 DSH-Bamboo 设置页刷新设备能看到的 2.4 GHz 网络。Windows 当前 Wi-Fi 在扫描结果中时会优先选中。输入密码后确认，验证中保持 USB。看到「设备已保存配置，可以拔线」时，设备已收到并校验一次经无线发送的 DSH 当前状态。日常拔线后保持无线 DSH 连接由配套固件后续交付。
+
+### 消息时序
+
+以下消息均沿用 v1 UTF-8 JSON 行。设备应答回传请求的 `id`。扫描、配网、保存和取消只允许在完成握手的 USB 串口上发送。
+
+| 方向 | 消息 | 字段与行为 |
+| --- | --- | --- |
+| 电脑 → USB | `wifi-scan` | `id` |
+| USB → 电脑 | `wifi-scan-ack` | `id`、`result`、成功时 `names`，为 SSID 原始字节的十六进制字符串列表 |
+| 电脑 → USB | `wifi-start` | `id`、`ssid`、`password`、`name`、`key`。配对名为 20 位小写十六进制，预共享密钥为 64 位小写十六进制 |
+| USB → 电脑 | `wifi-start-ack` | `id`、`result`。临时网络和服务就绪时返回 `ready` 及本次验证的 `nonce` |
+| 电脑 → TLS | `clock-sync`、`state` | 先用现有格式发送电脑当地时间，然后发送真实 DSH 快照。快照附带 `probe`（配网请求的 `id`）及 `nonce`。没有任务时发送 `idle` |
+| TLS → 电脑 | `state-ack` | `probe`、`nonce`、`proof`。设备只在当前 TLS 会话内校验两条消息后生成 `proof` |
+| 电脑 → USB | `wifi-save` | 请求 `id`、原配网请求 `probe`、无线返回的 `proof` |
+| USB → 电脑 | `wifi-save-ack` | 请求 `id`、`result`，保存及退出验证后返回 `saved` |
+| 电脑 → USB | `wifi-abort` | `id`、`probe`，取消当前尝试，无应答 |
+
+`nonce` 和 `proof` 各为 16 位小写十六进制，仅当前验证有效。固件在验证窗口临时发布 `<name>._bamboo._tcp.local`，通过 mDNS 发现地址后使用 TLS 1.2 的 `TLS_PSK_WITH_AES_128_GCM_SHA256` 相互认证。认证只依赖 USB 配对的密钥，冷启动无时间和局域网无互联网均不需要额外认证服务。配网验证期间常规表情继续走 USB。USB 状态和心跳不会成为验证证明。
+
+入网限时 15 秒，服务就绪后的设备验证窗口为 18 秒。电脑侧端到端等待最长 38 秒。USB 桥接断线或固件重启时，插件取消无线请求。斑梨板的 CH343 转接不提供固件可用的拔线通知，设备用约 8 秒 USB 活动期限清理临时配网。无有效的 USB 保存请求时，设备保留原有网络。失败后可用 USB 重试。认证或连接失败不等于密码错误。
+
+Wi-Fi 密码只在本机设置表单和 USB 配网请求中短暂使用，由设备保存成功的配置。USB hello 只回报已保存网络名的 `networkHex`，不回读密码或密钥。电脑只在当前用户目录的 `.dsh-bamboo/wireless-identity` 保存配对名和密钥，Windows 使用 `LOCALAPPDATA`。设备或电脑连接状态中没有密码或密钥。

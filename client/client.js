@@ -18,6 +18,14 @@ window.__ModuleLoader__.load({
       section: 'DSH-Bamboo',
       cardTitle: 'USB 串口同步',
       brightness: '屏幕亮度 · 自动保存到设备',
+      wifi: '2.4 GHz Wi-Fi 配置',
+      wifiScan: '刷新设备可见网络',
+      wifiSelect: '选择网络',
+      wifiPassword: 'Wi-Fi 密码',
+      wifiApply: '确认配置并验证无线连接',
+      wifiKeepUsb: '验证期间保持 USB 数据线连接。',
+      wifiSaved: '设备已保存配置，可以拔线。',
+      wifiNetwork: '设备已保存的网络',
       dim: '暗淡', standard: '标准', bright: '明亮',
       intro: '用一根 USB 数据线把机器人接在电脑上，插件会把 DSH 的工作状态发过去。不用单独开助手，也不用选串口。',
       connection: '连接情况',
@@ -61,6 +69,14 @@ window.__ModuleLoader__.load({
       section: 'DSH-Bamboo',
       cardTitle: 'USB state sync',
       brightness: 'Brightness · saved to device',
+      wifi: '2.4 GHz Wi-Fi setup',
+      wifiScan: 'Refresh networks visible to the device',
+      wifiSelect: 'Select a network',
+      wifiPassword: 'Wi-Fi password',
+      wifiApply: 'Confirm and verify wireless connection',
+      wifiKeepUsb: 'Keep the USB data cable connected during verification.',
+      wifiSaved: 'The device saved the network. You can unplug the cable.',
+      wifiNetwork: 'Saved device network',
       dim: 'Dim', standard: 'Standard', bright: 'Bright',
       intro: 'Plug the robot into this computer with a USB cable and the plugin sends DSH work state over serial. No separate helper and no port picking.',
       connection: 'Connection',
@@ -217,6 +233,38 @@ window.__ModuleLoader__.load({
             }, ['dim', 'standard', 'bright'].map((key, i) => h('option', { key, value: i }, t(key))))
           )
         ) : null,
+        connection.wifiSetup ? h('div', { style: styles.block },
+          h('div', { style: styles.blockTitle }, t('wifi')),
+          connection.wifiNetwork ? h('div', { style: styles.row },
+            h('span', null, t('wifiNetwork')), h('span', null, connection.wifiNetwork)
+          ) : null,
+          h('button', { type: 'button', style: styles.btn, disabled: busy, onClick: props.onWifiScan }, t('wifiScan')),
+          h('form', {
+            onSubmit: event => {
+              event.preventDefault()
+              const input = event.currentTarget.elements.namedItem('wifiPassword')
+              const password = input.value
+              input.value = ''
+              props.onWifiApply({ ssid: props.wifiSsid, password })
+            },
+          },
+            h('label', null, t('wifiSelect'),
+              h('select', {
+                style: styles.select, disabled: busy || !props.wifiNetworks.length, value: props.wifiSsid,
+                onChange: event => props.onWifiSelect(event.target.value),
+              },
+                h('option', { value: '' }, '—'),
+                props.wifiNetworks.map(name => h('option', { key: name, value: name }, name))
+              )
+            ),
+            h('label', null, t('wifiPassword'),
+              h('input', { name: 'wifiPassword', type: 'password', autoComplete: 'off', disabled: busy || !props.wifiSsid })
+            ),
+            h('div', { style: styles.muted }, t('wifiKeepUsb')),
+            h('button', { type: 'submit', style: styles.btn, disabled: busy || !props.wifiSsid }, t('wifiApply'))
+          ),
+          connection.wifiResult === 'saved' ? h('div', { role: 'status' }, t('wifiSaved')) : null
+        ) : null,
         h('div', { style: styles.block },
           h('div', { style: styles.blockTitle }, text(t, 'session', 'Session')),
           h('select', {
@@ -280,6 +328,8 @@ window.__ModuleLoader__.load({
         const [sessions, setSessions] = useState([])
         const [busy, setBusy] = useState(false)
         const [error, setError] = useState(null)
+        const [wifiNetworks, setWifiNetworks] = useState([])
+        const [wifiSsid, setWifiSsid] = useState('')
         const mounted = useRef(true)
 
         const refresh = useCallback(async () => {
@@ -288,7 +338,6 @@ window.__ModuleLoader__.load({
             if (!mounted.current) return
             setStatus(results[0])
             setSessions(results[1] && Array.isArray(results[1].items) ? results[1].items : [])
-            setError(null)
           } catch (failure) {
             if (!mounted.current) return
             setError(failure && failure.message ? failure.message : String(failure))
@@ -309,7 +358,14 @@ window.__ModuleLoader__.load({
           setBusy(true)
           try {
             const next = await call(endpoint, payload)
-            if (mounted.current && next && typeof next === 'object') setStatus(next)
+            if (mounted.current && next && typeof next === 'object') {
+              if (endpoint === 'wifi-scan') {
+                setWifiNetworks(next.networks)
+                setWifiSsid(old => next.current || (next.networks.includes(old) ? old : ''))
+              } else {
+                setStatus(next)
+              }
+            }
             setError(null)
           } catch (failure) {
             if (mounted.current) setError(failure && failure.message ? failure.message : String(failure))
@@ -328,6 +384,11 @@ window.__ModuleLoader__.load({
           onSelect: (sessionId) => { void act('select', { sessionId }) },
           onRescan: () => { void act('rescan', {}) },
           onBrightness: level => { void act('brightness', { level }) },
+          wifiNetworks,
+          wifiSsid,
+          onWifiSelect: setWifiSsid,
+          onWifiScan: () => { void act('wifi-scan', {}) },
+          onWifiApply: payload => { void act('wifi-configure', payload) },
           onSimulate: (enabled) => { void act('simulate', { enabled }) },
         })
       }
