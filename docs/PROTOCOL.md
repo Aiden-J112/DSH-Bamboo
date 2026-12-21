@@ -166,3 +166,29 @@
 入网限时 15 秒，服务就绪后的设备验证窗口为 18 秒。电脑侧端到端等待最长 38 秒。USB 桥接断线或固件重启时，插件取消无线请求。斑梨板的 CH343 转接不提供固件可用的拔线通知，设备用约 8 秒 USB 活动期限清理临时配网。无有效的 USB 保存请求时，设备保留原有网络。失败后可用 USB 重试。认证或连接失败不等于密码错误。
 
 Wi-Fi 密码只在本机设置表单和 USB 配网请求中短暂使用，由设备保存成功的配置。USB hello 只回报已保存网络名的 `networkHex`，不回读密码或密钥。电脑只在当前用户目录的 `.dsh-bamboo/wireless-identity` 保存配对名和密钥，Windows 使用 `LOCALAPPDATA`。设备或电脑连接状态中没有密码或密钥。
+
+### Saved network and pairing management
+
+USB hello and `wifi-info-ack` expose `wifiManagement`, `clockSynced`,
+`networkHex` (current association, empty when disconnected),
+`storedNetworkHexes` (up to five SSIDs in attempted order), `paired` and
+`lastWifiFailure` (latest failure code since boot). USB pong can update
+`clockSynced` after the clock-sync message. Replies contain neither Wi-Fi
+passwords nor the pairing key.
+
+- `wifi-start` with a new SSID when all five slots are occupied must include
+  `replace` as one of the stored hex SSIDs. The candidate only takes effect
+  after the existing authenticated wireless state verification and USB save.
+  The save reply returns USB management status.
+- `wifi-forget` accepts one `ssidHex`. This leaves the computer pairing and
+  the other networks intact.
+- `wifi-pair` accepts the local plugin identity (the same `name` and `key`
+  fields used by setup) over USB. It replaces the previous computer identity
+  while retaining the saved networks.
+- `wifi-reset-arm` returns a single-use device confirmation token. A second
+  user action sends it in `wifi-reset` within 30 seconds on the same USB
+  session. Reconnection invalidates the token.
+
+These are USB requests with an `id` and a matching `<type>-ack`. Status and
+confirmed mutations return `result: "ok"`. Wireless control sessions accept
+no management commands.
