@@ -18,14 +18,16 @@
  │   ←  hello-ack        │
  │   ←  clock-sync       │
  │   ←  state（当前快照） │
+ │ usb-snapshot-ack   →  │（设备声明支持的 USB 通道）
  │   ←  state / event / ping …
  │  pong  →               │
 ```
 
 1. 插件打开串口后先发 `hello` 探测，3 秒内没收到设备的 `hello` 就关掉这个端口，从下一个候选端口继续找（下一次扫描也从刚失败的那个端口后面开始，不会一直卡在同一个口上）。
 2. 设备连上后**主动**发 `hello`。插件校验身份和版本，将 `hello-ack` 和 `clock-sync` 按顺序一次写入，再读取和发送当前 `state`。校时独立于会话状态。
-3. 握手成功后插件每 1 秒读一次会话状态，有变化才发 `state`；每 5 秒发 `ping`，15 秒收不到任何字节判定失联。
-4. 设备重启会以新的 `bootId` 发送 `hello`，插件重新握手和校时，并同步当前 `state`。同一个串口会话内，同一启动标识的 `hello` 只握手一次。打开新的串口会话后仍会重新握手。旧固件省略 `bootId` 时，重复的 `hello` 沿用重启处理。
+3. 设备声明 `usbSnapshotAck: true` 时，插件在首个 USB `state` 中携带 `usbSnapshot`，为当前快照生成 32 位十六进制字符的标记。固件确认该帧已接收并接受后，以 `usb-snapshot-ack` 回显同一个标记。插件收到本次握手的匹配确认后才切换到 USB 并关闭无线通道。该字段仅用于 USB。
+4. 声明 `liveDsh: true` 时，每 2 秒发 `ping`，6 秒未收到有效消息判通信失联。插件独立轮询会话状态，读取成功可重发当前快照。固件 6 秒未收到有效快照时也进入重连。旧版设备继续使用原有时序。
+5. 设备重启会以新的 `bootId` 发送 `hello`，插件重新握手和校时，并同步当前 `state`。同一个串口会话内，同一启动标识的 `hello` 只握手一次。打开新的串口会话后仍会重新握手。旧固件省略 `bootId` 时，重复的 `hello` 沿用重启处理。
 
 ## 设备 → 插件
 
@@ -41,6 +43,13 @@
 | `device` | 设备身份，默认只认 `stackchan` |
 | `fw` | 固件版本，仅用于显示 |
 | `bootId` | 可选，本次上电生成的无符号 32 位整数。固件主动发送与回应探测时使用同一标识 |
+| `usbSnapshotAck` | 可选，`true` 表示固件会确认携带 `usbSnapshot` 的首个 USB 快照 |
+
+### usb-snapshot-ack
+
+```json
+{"v":1,"type":"usb-snapshot-ack","usbSnapshot":"0123456789abcdef0123456789abcdef"}
+```
 
 ### pong
 
