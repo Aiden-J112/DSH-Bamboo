@@ -125,3 +125,31 @@ test('旧会话空闲时转向新开工的会话，已观察到的轮次先完�
     resolver.dispose()
   }
 })
+
+test('自动观察将读取失败与空列表区分，并保留上次选中会话供恢复', async () => {
+  let controller
+  const resolver = createSessionResolver({
+    get: (name) => name === 'sessionController' ? controller : undefined,
+  }, {
+    configured: () => '', manual: () => null, log: { warn() {} },
+  })
+  try {
+    await assert.rejects(resolver.current(), /无法列出会话/)
+    controller = { list: async () => ({}) }
+    await assert.rejects(resolver.current(), /未收到 DSH 会话列表/)
+    controller.list = async () => ({ items: [] })
+    assert.equal(await resolver.current(), null)
+    controller.list = async () => ({ items: [{ sessionId: 'old', running: true }] })
+    assert.equal(await resolver.current(), 'old')
+    resolver.invalidate()
+    controller.list = async () => { throw new Error('temporary failure') }
+    await assert.rejects(resolver.current(), /temporary failure/)
+    controller.list = async () => ({ items: [
+      { sessionId: 'old', running: false },
+      { sessionId: 'new', running: true },
+    ] })
+    assert.equal(await resolver.current({ retain: 'old' }), 'old')
+  } finally {
+    resolver.dispose()
+  }
+})
