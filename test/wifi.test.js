@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import tls from 'node:tls'
-import { verifyWifiState } from '../lib/wifi.js'
+import { mkdtemp, readdir, readFile, rmdir, unlink } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { getWifiIdentity, verifyWifiState } from '../lib/wifi.js'
 
 const identity = { name: '0123456789abcdefabcd', key: Buffer.alloc(32, 7) }
 const nonce = '0123456789abcdef'
@@ -57,4 +60,19 @@ test('错误 PSK 无法读取 DSH 状态', async t => {
 test('无线端收到心跳或错误的确认后无法完成配网', async t => {
   const { result } = await run(t, { reply: { v: 1, type: 'pong', probe: 5, nonce, proof } })
   await assert.rejects(result, /无线状态/)
+})
+
+test('重启从本机取回同一配对身份，文件只包含配对名及密钥', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'bamboo-test-identity-'))
+  const path = join(directory, 'wireless-identity')
+  t.after(async () => {
+    await unlink(path).catch(error => {
+      if (error.code !== 'ENOENT') throw error
+    })
+    await rmdir(directory)
+  })
+  const first = await getWifiIdentity(directory)
+  assert.deepEqual(await getWifiIdentity(directory), first)
+  assert.deepEqual(await readdir(directory), ['wireless-identity'])
+  assert.equal(await readFile(path, 'utf8'), first.name + '\n' + first.key.toString('hex') + '\n')
 })

@@ -133,3 +133,63 @@ test('模拟通道不会收到配网凭据', async () => {
   await assert.rejects(bridge.configureWifi({ ssid: 'test', password: 'test-only' }), /USB/)
   assert.equal(usb.writes().some(frame => frame.type === 'wifi-start'), false)
 })
+
+test('管理已存网络时，密码只下发，替换项必须由用户指定', async () => {
+  const { bridge, clock, usb, receive } = await setup()
+  const storedNetworkHexes = ['one', 'two', 'three', 'four', 'five'].map(name => Buffer.from(name).toString('hex'))
+  receive({ type: 'hello', device: 'stackchan', wifiSetup: true, wifiManagement: true,
+    storedNetworkHexes, bootId: 73 })
+  await clock.advance(0)
+  assert.equal(bridge.getStatus().savedNetworks, 5)
+  await assert.rejects(bridge.configureWifi({ ssid: 'six', password: 'test-only' }), /选择.*替换/)
+  assert.equal(usb.writes().some(message => message.type === 'wifi-start'), false)
+  const pending = bridge.configureWifi({ ssid: 'six', password: 'test-only', replace: '74776f' })
+  void pending.catch(() => {})
+  await clock.advance(0)
+  assert.equal(usb.writes().at(-1).replace, '74776f')
+  assert.equal(JSON.stringify(bridge.getStatus()).includes('test-only'), false)
+  usb.close()
+  await assert.rejects(pending, /断开/)
+})
+
+test('忘记单个网络后 USB 更新列表，USB 重置必须带设备确认码', async () => {
+  const { bridge, clock, usb, receive, reply } = await setup()
+  receive({ type: 'hello', device: 'stackchan', wifiSetup: true, wifiManagement: true,
+    storedNetworkHexes: ['61', '62'], paired: true, clockSynced: true, bootId: 74 })
+  await clock.advance(0)
+  const forget = bridge.forgetWifi('61')
+  const request = usb.writes().at(-1)
+  assert.equal(request.type, 'wifi-forget')
+  assert.equal(request.ssidHex, '61')
+  reply(request, { result: 'ok', storedNetworkHexes: ['62'], paired: true })
+  await forget
+  assert.deepEqual(bridge.getStatus().storedNetworks, [{ name: 'b', hex: '62' }])
+  assert.equal(bridge.getStatus().paired, true)
+  await assert.rejects(bridge.resetWifi(''), /确认/)
+  const arm = bridge.armWifiReset()
+  reply(usb.writes().at(-1), { result: 'ok', token: '0123456789abcdef' })
+  const reset = bridge.resetWifi(await arm)
+  assert.equal(usb.writes().at(-1).token, '0123456789abcdef')
+  reply(usb.writes().at(-1), { result: 'ok', storedNetworkHexes: [], paired: false, clockSynced: true })
+  await reset
+  assert.equal(bridge.getStatus().savedNetworks, 0)
+  assert.equal(bridge.getStatus().paired, false)
+})
+
+test('USB 重新配对保留已存网络，状态不暴露电脑配对凭据', async () => {
+  const { bridge, clock, receive, usb, reply } = await setup()
+  receive({ type: 'hello', device: 'stackchan', wifiSetup: true, wifiManagement: true,
+    storedNetworkHexes: ['61'], paired: true, bootId: 75 })
+  await clock.advance(0)
+  const pending = bridge.pairWifi()
+  await clock.advance(0)
+  const request = usb.writes().at(-1)
+  assert.equal(request.type, 'wifi-pair')
+  assert.equal(request.name, '0123456789abcdefabcd')
+  assert.equal(request.key, '07'.repeat(32))
+  reply(request, { result: 'ok', storedNetworkHexes: ['61'], paired: true })
+  await pending
+  assert.equal(bridge.getStatus().savedNetworks, 1)
+  assert.equal(bridge.getStatus().paired, true)
+  assert.equal(JSON.stringify(bridge.getStatus()).includes(request.key), false)
+})

@@ -16,7 +16,7 @@ window.__ModuleLoader__.load({
 
     const zh = {
       section: 'DSH-Bamboo',
-      cardTitle: 'USB 串口同步',
+      cardTitle: '邦布连接',
       brightness: '屏幕亮度 · 自动保存到设备',
       wifi: '2.4 GHz Wi-Fi 配置',
       wifiScan: '刷新设备可见网络',
@@ -25,9 +25,39 @@ window.__ModuleLoader__.load({
       wifiApply: '确认配置并验证无线连接',
       wifiKeepUsb: '验证期间保持 USB 数据线连接。',
       wifiSaved: '设备已保存配置，可以拔线。',
-      wifiNetwork: '设备已保存的网络',
+      'transportUsb': 'USB',
+      'transportWifi': 'Wi-Fi',
+      'transportSimulator': '模拟器',
+      'wifiNetwork': '当前 Wi-Fi',
+      'wifiCount': '已存网络',
+      'wifiReplace': '选择要替换的已存网络',
+      'wifiForget': '忘记',
+      'wifiPair': '重新配对此电脑',
+      'wifiPaired': '已配对',
+      'wifiUnpaired': '未配对',
+      'wifiReset': '清除设备配置',
+      'wifiResetConfirm': '确认清除',
+      'wifiResetHint': '将清除所有已存网络、电脑配对和时区偏移。',
+      'cancel': '取消',
+      'clock': '设备时钟',
+      'clockYes': '已校时',
+      'clockNo': '等待校时',
+      'lastWifiFailure': '最近一次无线失败',
+      'wifiDiagnostics': '读取设备排障信息',
+      'wifiNoFailure': '暂无记录',
+      'wifi_scan-failed': '设备无法扫描 Wi-Fi',
+      'wifi_join-failed': '设备未能加入 Wi-Fi',
+      'wifi_discovery-failed': '设备未能发布无线服务',
+      'wifi_probe-failed': '无线验证未取得 DSH 当前状态',
+      'wifi_save-failed': '设备未能保存配置',
+      'wifi_verification-interrupted': '配网验证中断',
+      'wifi_network-disconnected': 'Wi-Fi 已断开',
+      'wifi_peer-not-found': '本网络未取得配对电脑的 DSH 状态',
+      'wifi_peer-lost': '配对电脑的连接已中断',
+      'wifi_no-saved-network': '没有已存网络',
+      'wifi_network-not-visible': '附近没有可用的已存网络',
       dim: '暗淡', standard: '标准', bright: '明亮',
-      intro: '用一根 USB 数据线把机器人接在电脑上，插件会把 DSH 的工作状态发过去。不用单独开助手，也不用选串口。',
+      intro: '接入 USB 数据线可配置设备。配对后，邦布也能通过局域网接收 DSH 当前状态。',
       connection: '连接情况',
       session: '观察的会话',
       state: '当前状态',
@@ -55,7 +85,6 @@ window.__ModuleLoader__.load({
       simulateHint: '没有硬件时，用命名管道接入一个模拟机器人，验证同一套消息。',
       simulateOn: '模拟通道已开启，等待模拟端连接。',
       serialMissing: '串口驱动不可用，只能使用模拟机器人。',
-      scopeNote: '验证范围：模拟通道与消息链路已可验证；真板串口要等到货后实测。',
       protocol: '协议版本',
       fw: '固件',
       loading: '读取中…',
@@ -67,7 +96,7 @@ window.__ModuleLoader__.load({
 
     const en = {
       section: 'DSH-Bamboo',
-      cardTitle: 'USB state sync',
+      cardTitle: 'Bamboo connection',
       brightness: 'Brightness · saved to device',
       wifi: '2.4 GHz Wi-Fi setup',
       wifiScan: 'Refresh networks visible to the device',
@@ -76,9 +105,39 @@ window.__ModuleLoader__.load({
       wifiApply: 'Confirm and verify wireless connection',
       wifiKeepUsb: 'Keep the USB data cable connected during verification.',
       wifiSaved: 'The device saved the network. You can unplug the cable.',
-      wifiNetwork: 'Saved device network',
+      'transportUsb': 'USB',
+      'transportWifi': 'Wi-Fi',
+      'transportSimulator': 'Simulator',
+      'wifiNetwork': 'Current Wi-Fi',
+      'wifiCount': 'Saved networks',
+      'wifiReplace': 'Choose a saved network to replace',
+      'wifiForget': 'Forget',
+      'wifiPair': 'Pair this computer again',
+      'wifiPaired': 'Paired',
+      'wifiUnpaired': 'Unpaired',
+      'wifiReset': 'Clear device settings',
+      'wifiResetConfirm': 'Confirm clearing',
+      'wifiResetHint': 'This clears all saved networks, computer pairing and the time zone offset.',
+      'cancel': 'Cancel',
+      'clock': 'Device clock',
+      'clockYes': 'Synchronized',
+      'clockNo': 'Waiting to synchronize',
+      'lastWifiFailure': 'Latest wireless failure',
+      'wifiDiagnostics': 'Read device diagnostics',
+      'wifiNoFailure': 'None recorded',
+      'wifi_scan-failed': 'The device could not scan for Wi-Fi',
+      'wifi_join-failed': 'The device could not join Wi-Fi',
+      'wifi_discovery-failed': 'The device could not advertise its wireless service',
+      'wifi_probe-failed': 'Wireless verification did not receive current DSH state',
+      'wifi_save-failed': 'The device could not save the settings',
+      'wifi_verification-interrupted': 'Verification was interrupted',
+      'wifi_network-disconnected': 'Wi-Fi disconnected',
+      'wifi_peer-not-found': 'No current DSH state from the paired computer on this network',
+      'wifi_peer-lost': 'The connection to the paired computer was lost',
+      'wifi_no-saved-network': 'No saved networks',
+      'wifi_network-not-visible': 'No saved networks are available nearby',
       dim: 'Dim', standard: 'Standard', bright: 'Bright',
-      intro: 'Plug the robot into this computer with a USB cable and the plugin sends DSH work state over serial. No separate helper and no port picking.',
+      intro: 'Connect a USB data cable to configure the device. Once paired, Bamboo can receive the current DSH state on your local network.',
       connection: 'Connection',
       session: 'Watched session',
       state: 'Current state',
@@ -106,7 +165,6 @@ window.__ModuleLoader__.load({
       simulateHint: 'Without hardware, attach a simulator over the named pipe and verify the same messages.',
       simulateOn: 'Simulator channel is open, waiting for the simulator to connect.',
       serialMissing: 'The serial driver is unavailable; only the simulator can be used.',
-      scopeNote: 'Verified scope: the simulator and message chain. Real-board serial is verified once the board arrives.',
       protocol: 'Protocol',
       fw: 'Firmware',
       loading: 'Loading…',
@@ -179,6 +237,12 @@ window.__ModuleLoader__.load({
       const { status, sessions, busy, error, onRefresh, onSelect, onRescan, onSimulate, t } = props
       const connection = status && status.connection ? status.connection : {}
       const kind = connection.kind || 'stopped'
+      const stored = Array.isArray(connection.storedNetworks) ? connection.storedNetworks : []
+      const replacing = connection.savedNetworks === 5 &&
+        !!props.wifiSsid && !stored.some(network => network.name === props.wifiSsid)
+      const transport = { usb: 'transportUsb', wifi: 'transportWifi', simulator: 'transportSimulator' }[connection.transport]
+      const row = (label, value) => h('div', { style: styles.row },
+        h('span', { style: styles.label }, t(label)), h('span', { style: styles.value }, value))
       const phase = connection.phase || (status && status.session ? status.session.phase : null)
       const phaseLabel = phase ? text(t, 'phase_' + phase, phase) : null
       const pendingLabel = connection.pending ? text(t, 'pending_' + connection.pending, connection.pending) : null
@@ -195,7 +259,7 @@ window.__ModuleLoader__.load({
           h('span', { style: { ...styles.dot, background: kindColor(kind) } }),
           text(t, 'kind_' + kind.replace(/-/g, '_'), kind)
         ),
-        h('span', { style: styles.value }, connection.path || '—')
+        h('span', { style: styles.value }, [transport && t(transport), connection.path].filter(Boolean).join(' · ') || '—')
       )
 
       return h('div', { style: styles.card },
@@ -210,6 +274,10 @@ window.__ModuleLoader__.load({
         h('div', { style: styles.block },
           h('div', { style: styles.blockTitle }, text(t, 'connection', 'Connection')),
           connectionRow,
+          typeof connection.clockSynced === 'boolean'
+            ? row('clock', t(connection.clockSynced ? 'clockYes' : 'clockNo')) : null,
+          Number.isInteger(connection.savedNetworks) ? row('wifiCount', String(connection.savedNetworks)) : null,
+          connection.wifiNetwork ? row('wifiNetwork', connection.wifiNetwork) : null,
           connection.message ? h('div', { style: styles.muted }, connection.message) : null,
           connection.device
             ? h('div', { style: { ...styles.row, marginTop: 6 } },
@@ -235,9 +303,6 @@ window.__ModuleLoader__.load({
         ) : null,
         connection.wifiSetup ? h('div', { style: styles.block },
           h('div', { style: styles.blockTitle }, t('wifi')),
-          connection.wifiNetwork ? h('div', { style: styles.row },
-            h('span', null, t('wifiNetwork')), h('span', null, connection.wifiNetwork)
-          ) : null,
           h('button', { type: 'button', style: styles.btn, disabled: busy, onClick: props.onWifiScan }, t('wifiScan')),
           h('form', {
             onSubmit: event => {
@@ -245,7 +310,10 @@ window.__ModuleLoader__.load({
               const input = event.currentTarget.elements.namedItem('wifiPassword')
               const password = input.value
               input.value = ''
-              props.onWifiApply({ ssid: props.wifiSsid, password })
+              props.onWifiApply({
+                ssid: props.wifiSsid, password,
+                ...(replacing ? { replace: event.currentTarget.elements.namedItem('wifiReplace').value } : {}),
+              })
             },
           },
             h('label', null, t('wifiSelect'),
@@ -257,6 +325,12 @@ window.__ModuleLoader__.load({
                 props.wifiNetworks.map(name => h('option', { key: name, value: name }, name))
               )
             ),
+            replacing ? h('label', null, t('wifiReplace'),
+              h('select', { name: 'wifiReplace', style: styles.select, disabled: busy, required: true },
+                h('option', { value: '' }, '—'),
+                stored.map(network => h('option', { key: network.hex, value: network.hex }, network.name))
+              )
+            ) : null,
             h('label', null, t('wifiPassword'),
               h('input', { name: 'wifiPassword', type: 'password', autoComplete: 'off', disabled: busy || !props.wifiSsid })
             ),
@@ -264,6 +338,24 @@ window.__ModuleLoader__.load({
             h('button', { type: 'submit', style: styles.btn, disabled: busy || !props.wifiSsid }, t('wifiApply'))
           ),
           connection.wifiResult === 'saved' ? h('div', { role: 'status' }, t('wifiSaved')) : null
+        ) : null,
+        connection.wifiManagement ? h('div', { style: styles.block },
+          stored.map(network => h('div', { key: network.hex, style: styles.row },
+            h('span', { style: styles.value }, network.name),
+            h('button', { type: 'button', style: styles.btn, disabled: busy,
+              onClick: () => props.onWifiForget(network.hex),
+              'aria-label': t('wifiForget') + ' ' + network.name,
+            }, t('wifiForget'))
+          )),
+          h('div', { style: styles.row },
+            t(connection.paired ? 'wifiPaired' : 'wifiUnpaired'),
+            h('button', { type: 'button', style: styles.btn, disabled: busy, onClick: props.onWifiPair }, t('wifiPair'))
+          ),
+          props.resetToken ? h('div', null,
+            h('p', { style: styles.muted }, t('wifiResetHint')),
+            h('button', { type: 'button', style: styles.btn, disabled: busy, onClick: props.onWifiReset }, t('wifiResetConfirm')),
+            h('button', { type: 'button', style: styles.btn, disabled: busy, onClick: props.onWifiResetCancel }, t('cancel'))
+          ) : h('button', { type: 'button', style: styles.btn, disabled: busy, onClick: props.onWifiResetArm }, t('wifiReset'))
         ) : null,
         h('div', { style: styles.block },
           h('div', { style: styles.blockTitle }, text(t, 'session', 'Session')),
@@ -306,7 +398,10 @@ window.__ModuleLoader__.load({
             h('span', { style: styles.label }, text(t, 'protocol', 'Protocol')),
             h('span', { style: styles.value }, String(status && status.protocolVersion !== undefined ? status.protocolVersion : '—'))
           ),
-          h('div', { style: { ...styles.muted, marginTop: 8 } }, text(t, 'scopeNote', ''))
+          connection.wifiManagement ? h('div', null,
+            row('lastWifiFailure', connection.lastWifiFailure ? t('wifi_' + connection.lastWifiFailure) : t('wifiNoFailure')),
+            h('button', { type: 'button', style: styles.btn, disabled: busy, onClick: props.onWifiInfo }, t('wifiDiagnostics'))
+          ) : null
         ),
 
         error ? h('div', { style: styles.error }, text(t, 'errorPrefix', 'Error') + '：' + error) : null
@@ -330,14 +425,16 @@ window.__ModuleLoader__.load({
         const [error, setError] = useState(null)
         const [wifiNetworks, setWifiNetworks] = useState([])
         const [wifiSsid, setWifiSsid] = useState('')
+        const [resetToken, setResetToken] = useState('')
         const mounted = useRef(true)
 
-        const refresh = useCallback(async () => {
+        const refresh = useCallback(async (clearError = false) => {
           try {
             const results = await Promise.all([call('status', {}), call('sessions', {})])
             if (!mounted.current) return
             setStatus(results[0])
             setSessions(results[1] && Array.isArray(results[1].items) ? results[1].items : [])
+            if (clearError) setError(null)
           } catch (failure) {
             if (!mounted.current) return
             setError(failure && failure.message ? failure.message : String(failure))
@@ -362,6 +459,8 @@ window.__ModuleLoader__.load({
               if (endpoint === 'wifi-scan') {
                 setWifiNetworks(next.networks)
                 setWifiSsid(old => next.current || (next.networks.includes(old) ? old : ''))
+              } else if (endpoint === 'wifi-reset-arm') {
+                setResetToken(next.token)
               } else {
                 setStatus(next)
               }
@@ -380,7 +479,7 @@ window.__ModuleLoader__.load({
           busy,
           error,
           t: translate,
-          onRefresh: () => { void refresh() },
+          onRefresh: () => { void refresh(true) },
           onSelect: (sessionId) => { void act('select', { sessionId }) },
           onRescan: () => { void act('rescan', {}) },
           onBrightness: level => { void act('brightness', { level }) },
@@ -389,6 +488,16 @@ window.__ModuleLoader__.load({
           onWifiSelect: setWifiSsid,
           onWifiScan: () => { void act('wifi-scan', {}) },
           onWifiApply: payload => { void act('wifi-configure', payload) },
+          onWifiForget: ssidHex => { void act('wifi-forget', { ssidHex }) },
+          onWifiPair: () => { void act('wifi-pair', {}) },
+          onWifiInfo: () => { void act('wifi-info', {}) },
+          resetToken,
+          onWifiResetArm: () => { void act('wifi-reset-arm', {}) },
+          onWifiResetCancel: () => setResetToken(''),
+          onWifiReset: () => {
+            void act('wifi-reset', { token: resetToken })
+            setResetToken('')
+          },
           onSimulate: (enabled) => { void act('simulate', { enabled }) },
         })
       }
