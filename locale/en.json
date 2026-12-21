@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "DSH-Bamboo",
-    "description": "Sync local time and DSH agent status to a compatible robot over USB serial. In Settings → DSH-Bamboo, check the connection, switch sessions or connect a simulator."
+    "description": "Sync local time and DSH agent status to a compatible robot over USB or Wi-Fi. In Settings → DSH-Bamboo, check the connection, switch sessions or connect a simulator."
   }
 }
