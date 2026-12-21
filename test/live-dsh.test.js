@@ -63,9 +63,15 @@ test('USB 探测不会抢占无线，握手接管和拔线恢复都只同步当�
   await clock.advance(3000)
   assert.equal(first.isClosed(), false)
   assert.equal(bridge.getStatus().transport, 'wifi')
-  snapshot = { sessionId: 'agent', running: false, seq: 2 }
+  snapshot = { error: 'temporarily unavailable' }
   hello(usb)
   await clock.advance(0)
+  assert.equal(bridge.getStatus().transport, 'wifi')
+  assert.equal(first.isClosed(), false)
+  assert.deepEqual(usb.writes().slice(-2).map(frame => frame.type), ['hello-ack', 'clock-sync'])
+
+  snapshot = { sessionId: 'agent', running: false, seq: 2 }
+  await clock.advance(1000)
   assert.equal(bridge.getStatus().transport, 'usb')
   assert.equal(first.isClosed(), true)
   assert.equal(usb.writes().at(-1).phase, 'idle')
