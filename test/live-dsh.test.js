@@ -64,7 +64,7 @@ test('USB 探测不会抢占无线，握手接管和拔线恢复都只同步当�
   assert.equal(first.isClosed(), false)
   assert.equal(bridge.getStatus().transport, 'wifi')
   snapshot = { error: 'temporarily unavailable' }
-  hello(usb)
+  hello(usb, { usbSnapshotAck: true })
   await clock.advance(0)
   assert.equal(bridge.getStatus().transport, 'wifi')
   assert.equal(first.isClosed(), false)
@@ -72,9 +72,20 @@ test('USB 探测不会抢占无线，握手接管和拔线恢复都只同步当�
 
   snapshot = { sessionId: 'agent', running: false, seq: 2 }
   await clock.advance(1000)
+  const stale = usb.writes().at(-1).usbSnapshot
+  await clock.advance(1000)
+  const latest = usb.writes().findLast(frame => frame.type === 'state')
+  assert.match(latest.usbSnapshot, /^[a-f0-9]{32}$/)
+  assert.notEqual(latest.usbSnapshot, stale)
+  usb.receive(JSON.stringify({ v: 1, type: 'usb-snapshot-ack', usbSnapshot: stale }) + '\n')
+  assert.equal(bridge.getStatus().transport, 'wifi')
+  assert.equal(first.isClosed(), false)
+  usb.receive(JSON.stringify({
+    v: 1, type: 'usb-snapshot-ack', usbSnapshot: latest.usbSnapshot,
+  }) + '\n')
   assert.equal(bridge.getStatus().transport, 'usb')
   assert.equal(first.isClosed(), true)
-  assert.equal(usb.writes().at(-1).phase, 'idle')
+  assert.equal(latest.phase, 'idle')
   assert.equal(usb.writes().some(frame => frame.type === 'event'), false)
 
   available = false
