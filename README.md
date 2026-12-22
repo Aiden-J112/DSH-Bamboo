@@ -4,13 +4,13 @@
 
 ## 安装开发候选
 
-DSH-Bamboo **0.3.0-dev.22** 配套 StackChan 固件 **0.5.0**，适用于 Windows x64 和 DSH 桌面版。旧版 v0.2.0 发布包用于旧版 USB 流程。
+DSH-Bamboo **0.3.0-dev.23** 配套 StackChan 固件 **0.5.0**（`3e188b5`），适用于 Windows x64 和 DSH 桌面版。旧版 v0.2.0 发布包用于旧版 USB 流程。
 
 1. 在同一台电脑上至少打开过一次 DSH 桌面版，再从系统托盘完全退出。停用旧版 `stackchan-bridge`，更新机器人固件。
-2. 从本次构建取得本地 `dsh-bamboo-0.3.0-dev.22.tgz`，把下方路径换成包的绝对路径，在 PowerShell 执行。
+2. 从本次构建取得本地 `dsh-bamboo-0.3.0-dev.23.tgz`，把下方路径换成包的绝对路径，在 PowerShell 执行。
 
 ```powershell
-dsh plugin --profile desktop add 'C:/path/to/dsh-bamboo-0.3.0-dev.22.tgz'
+dsh plugin --profile desktop add 'C:/path/to/dsh-bamboo-0.3.0-dev.23.tgz'
 ```
 
 也可在「插件 → 添加插件 → 本地目录」中选择直接包含候选 `package.json` 的文件夹并启用。安装后保留该文件夹。
