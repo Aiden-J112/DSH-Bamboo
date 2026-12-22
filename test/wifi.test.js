@@ -14,7 +14,10 @@ const messages = [
   { v: 1, type: 'state', phase: 'idle', sessionId: null, pending: null, seq: 0, probe: 5, nonce },
 ]
 
-async function run(t, { credentials = identity, reply = { v: 1, type: 'state-ack', probe: 5, nonce, proof } } = {}) {
+async function run(t, {
+  credentials = identity, reply = { v: 1, type: 'state-ack', probe: 5, nonce, proof },
+  nodeExecutable, signal = AbortSignal.timeout(5000),
+} = {}) {
   const accepted = []
   const received = []
   const server = tls.createServer({
@@ -39,7 +42,7 @@ async function run(t, { credentials = identity, reply = { v: 1, type: 'state-ack
   return {
     accepted, received,
     result: verifyWifiState({ endpoint, identity: credentials, id: 5, nonce,
-      signal: AbortSignal.timeout(1500), readMessages: async () => messages }),
+      signal, nodeExecutable, readMessages: async () => messages }),
   }
 }
 
@@ -55,6 +58,51 @@ test('错误 PSK 无法读取 DSH 状态', async t => {
   await assert.rejects(result, /身份验证/)
   assert.deepEqual(accepted, [])
   assert.deepEqual(received, [])
+})
+
+test('指定独立 Node 不可执行时，配网验证停止且不发送 DSH 快照', async t => {
+  const { result, accepted, received } = await run(t, {
+    nodeExecutable: join(process.execPath, 'not-an-executable'),
+  })
+  await assert.rejects(result, /无法启动无线连接所需的 Node/)
+  assert.deepEqual(accepted, [])
+  assert.deepEqual(received, [])
+})
+
+const independentNode = process.env.BAMBOO_TEST_NODE ?? process.execPath
+
+test('独立 Node 通过配对验证并转发 DSH 快照和设备确认', async t => {
+  const { result, accepted, received } = await run(t, { nodeExecutable: independentNode })
+  assert.equal(await result, proof)
+  assert.equal(accepted.length, 1)
+  assert.deepEqual(received, messages)
+})
+
+test('独立 Node 拒绝错误的配对密钥', async t => {
+  const { result, accepted, received } = await run(t, {
+    nodeExecutable: independentNode,
+    credentials: { ...identity, key: Buffer.alloc(32, 9) },
+  })
+  await assert.rejects(result, /身份验证/)
+  assert.deepEqual(accepted, [])
+  assert.deepEqual(received, [])
+})
+
+test('停止等待设备确认会关闭独立 Node 建立的连接', async t => {
+  const attempt = new AbortController()
+  const { result, accepted, received } = await run(t, {
+    nodeExecutable: independentNode,
+    reply: null,
+    signal: AbortSignal.any([attempt.signal, AbortSignal.timeout(5000)]),
+  })
+  const deadline = Date.now() + 3000
+  while (received.length < 2 && Date.now() < deadline) {
+    await new Promise(resolve => setTimeout(resolve, 10))
+  }
+  attempt.abort(new Error('停止配网'))
+  await assert.rejects(result, /停止配网/)
+  assert.equal(accepted.length, 1)
+  assert.deepEqual(received, messages)
 })
 
 test('无线端收到心跳或错误的确认后无法完成配网', async t => {

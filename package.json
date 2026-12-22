@@ -1,6 +1,6 @@
 {
   "name": "dsh-bamboo",
-  "version": "0.3.0-dev.22",
+  "version": "0.3.0-dev.23",
   "private": true,
   "description": "DSH-Bamboo syncs local time and DeepSeek Harness agent status to a desktop robot over USB or Wi-Fi.",
   "type": "module",
