@@ -1,8 +1,8 @@
 {
   "name": "dsh-bamboo",
-  "version": "0.3.0-dev.23",
+  "version": "0.3.0-dev.24",
   "private": true,
-  "description": "DSH-Bamboo syncs local time and DeepSeek Harness agent status to a desktop robot over USB or Wi-Fi.",
+  "description": "通过 USB 或 Wi-Fi 将本机时间和 DSH Agent 状态同步到桌面机器人。",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -33,7 +33,6 @@
       "platform": "web",
       "inject": [
         "@deepseek-ai/dsh-client-ui-slots",
-        "@deepseek-ai/dsh-client-locale",
         "@deepseek-ai/dsh-client-connection",
         "@deepseek-ai/dsh-client-ui-settings"
       ]

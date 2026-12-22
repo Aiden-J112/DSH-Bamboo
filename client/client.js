@@ -12,7 +12,6 @@ window.__ModuleLoader__.load({
     const { useCallback, useEffect, useRef, useState } = React
 
     const CHANNEL = '/dsh-bamboo'
-    const NS = 'dsh-bamboo'
 
     const zh = {
       section: 'DSH-Bamboo',
@@ -94,86 +93,6 @@ window.__ModuleLoader__.load({
       connectionFailed: '读不到连接状态',
     }
 
-    const en = {
-      section: 'DSH-Bamboo',
-      cardTitle: 'Bamboo connection',
-      brightness: 'Brightness · saved to device',
-      wifi: '2.4 GHz Wi-Fi setup',
-      wifiScan: 'Refresh networks visible to the device',
-      wifiSelect: 'Select a network',
-      wifiPassword: 'Wi-Fi password',
-      wifiApply: 'Confirm and verify wireless connection',
-      wifiKeepUsb: 'Keep the USB data cable connected during verification.',
-      wifiSaved: 'The device saved the network. You can unplug the cable.',
-      'transportUsb': 'USB',
-      'transportWifi': 'Wi-Fi',
-      'transportSimulator': 'Simulator',
-      'wifiNetwork': 'Current Wi-Fi',
-      'wifiCount': 'Saved networks',
-      'wifiReplace': 'Choose a saved network to replace',
-      'wifiForget': 'Forget',
-      'wifiPair': 'Pair this computer again',
-      'wifiPaired': 'Paired',
-      'wifiUnpaired': 'Unpaired',
-      'wifiReset': 'Clear device settings',
-      'wifiResetConfirm': 'Confirm clearing',
-      'wifiResetHint': 'This clears all saved networks, computer pairing and the time zone offset.',
-      'cancel': 'Cancel',
-      'clock': 'Device clock',
-      'clockYes': 'Synchronized',
-      'clockNo': 'Waiting to synchronize',
-      'lastWifiFailure': 'Latest wireless failure',
-      'wifiDiagnostics': 'Read device diagnostics',
-      'wifiNoFailure': 'None recorded',
-      'wifi_scan-failed': 'The device could not scan for Wi-Fi',
-      'wifi_join-failed': 'The device could not join Wi-Fi',
-      'wifi_discovery-failed': 'The device could not advertise its wireless service',
-      'wifi_probe-failed': 'Wireless verification did not receive current DSH state',
-      'wifi_save-failed': 'The device could not save the settings',
-      'wifi_verification-interrupted': 'Verification was interrupted',
-      'wifi_network-disconnected': 'Wi-Fi disconnected',
-      'wifi_peer-not-found': 'No current DSH state from the paired computer on this network',
-      'wifi_peer-lost': 'The connection to the paired computer was lost',
-      'wifi_no-saved-network': 'No saved networks',
-      'wifi_network-not-visible': 'No saved networks are available nearby',
-      dim: 'Dim', standard: 'Standard', bright: 'Bright',
-      intro: 'Connect a USB data cable to configure the device. Once paired, Bamboo can receive the current DSH state on your local network.',
-      connection: 'Connection',
-      session: 'Watched session',
-      state: 'Current state',
-      advanced: 'Simulator and troubleshooting',
-      kind_stopped: 'Stopped',
-      kind_scanning: 'Looking for the device',
-      kind_connecting: 'Handshaking',
-      kind_connected: 'Connected',
-      kind_disconnected: 'Not connected',
-      kind_incompatible: 'Incompatible device',
-      kind_busy: 'Port busy',
-      kind_open_failed: 'Cannot open port',
-      kind_scan_failed: 'Port scan failed',
-      phase_idle: 'Idle',
-      phase_working: 'Working',
-      phase_waiting: 'Waiting for input',
-      pending_approval: 'Waiting for approval',
-      pending_question: 'Waiting for an answer',
-      pending_other: 'Waiting for you',
-      noDevice: 'No device yet. Plug in the USB cable and it reconnects automatically.',
-      autoSession: 'Follow automatically (running session first)',
-      refresh: 'Refresh',
-      rescan: 'Find device again',
-      simulate: 'Enable simulator',
-      simulateHint: 'Without hardware, attach a simulator over the named pipe and verify the same messages.',
-      simulateOn: 'Simulator channel is open, waiting for the simulator to connect.',
-      serialMissing: 'The serial driver is unavailable; only the simulator can be used.',
-      protocol: 'Protocol',
-      fw: 'Firmware',
-      loading: 'Loading…',
-      errorPrefix: 'Something went wrong',
-      noSession: 'No observable session',
-      mainTitle: 'Robot',
-      connectionFailed: 'Cannot read the connection state',
-    }
-
     const styles = {
       card: {
         background: 'var(--dsw-alias-bg-layer-1)',
@@ -251,7 +170,7 @@ window.__ModuleLoader__.load({
 
       const labelFor = (session) => {
         const title = typeof session.title === 'string' && session.title !== '' ? session.title : session.sessionId
-        return session.running ? title + ' · ' + text(t, 'phase_working', 'working') : title
+        return session.running ? title + ' · ' + text(t, 'phase_working', '工作中') : title
       }
 
       const connectionRow = h('div', { style: styles.row },
@@ -266,13 +185,13 @@ window.__ModuleLoader__.load({
         h('div', { style: styles.titleRow },
           h('div', { style: styles.title }, text(t, 'cardTitle', 'USB')),
           h('button', { type: 'button', style: styles.btn, onClick: onRefresh, disabled: busy === true },
-            busy === true ? text(t, 'loading', '…') : text(t, 'refresh', 'Refresh')
+            busy === true ? text(t, 'loading', '…') : text(t, 'refresh', '刷新')
           )
         ),
         h('div', { style: styles.intro }, text(t, 'intro', '')),
 
         h('div', { style: styles.block },
-          h('div', { style: styles.blockTitle }, text(t, 'connection', 'Connection')),
+          h('div', { style: styles.blockTitle }, text(t, 'connection', '连接情况')),
           connectionRow,
           typeof connection.clockSynced === 'boolean'
             ? row('clock', t(connection.clockSynced ? 'clockYes' : 'clockNo')) : null,
@@ -281,14 +200,14 @@ window.__ModuleLoader__.load({
           connection.message ? h('div', { style: styles.muted }, connection.message) : null,
           connection.device
             ? h('div', { style: { ...styles.row, marginTop: 6 } },
-                h('span', { style: styles.label }, text(t, 'fw', 'Firmware')),
+                h('span', { style: styles.label }, text(t, 'fw', '固件')),
                 h('span', { style: styles.value }, connection.device + ' · ' + (connection.fw || '—'))
               )
             : null,
           kind === 'scanning' ? h('div', { style: { ...styles.muted, marginTop: 6 } }, text(t, 'noDevice', '')) : null,
           h('div', { style: { marginTop: 10 } },
             h('button', { type: 'button', style: styles.btn, onClick: onRescan, disabled: busy === true },
-              text(t, 'rescan', 'Rescan')
+              text(t, 'rescan', '重新查找设备')
             )
           )
         ),
@@ -358,26 +277,26 @@ window.__ModuleLoader__.load({
           ) : h('button', { type: 'button', style: styles.btn, disabled: busy, onClick: props.onWifiResetArm }, t('wifiReset'))
         ) : null,
         h('div', { style: styles.block },
-          h('div', { style: styles.blockTitle }, text(t, 'session', 'Session')),
+          h('div', { style: styles.blockTitle }, text(t, 'session', '观察的会话')),
           h('select', {
             style: styles.select,
             value: selected,
             disabled: busy === true,
             onChange: (event) => onSelect(event.target.value === '' ? null : event.target.value),
           },
-            h('option', { value: '' }, text(t, 'autoSession', 'auto')),
+            h('option', { value: '' }, text(t, 'autoSession', '自动跟随')),
             sessions.map((session) => h('option', { key: session.sessionId, value: session.sessionId }, labelFor(session)))
           ),
           sessions.length === 0 ? h('div', { style: { ...styles.muted, marginTop: 6 } }, text(t, 'noSession', '')) : null,
           h('div', { style: { ...styles.row, marginTop: 8 } },
-            h('span', { style: styles.label }, text(t, 'state', 'State')),
+            h('span', { style: styles.label }, text(t, 'state', '当前状态')),
             h('span', null, [phaseLabel, pendingLabel].filter(Boolean).join(' · ') || '—')
           ),
           current ? h('div', { style: { ...styles.muted, marginTop: 4, wordBreak: 'break-all' } }, current) : null
         ),
 
         h('div', { style: styles.block },
-          h('div', { style: styles.blockTitle }, text(t, 'advanced', 'Advanced')),
+          h('div', { style: styles.blockTitle }, text(t, 'advanced', '模拟与排障')),
           h('label', { style: { ...styles.row, justifyContent: 'flex-start', cursor: 'pointer' } },
             h('input', {
               type: 'checkbox',
@@ -385,7 +304,7 @@ window.__ModuleLoader__.load({
               disabled: busy === true,
               onChange: (event) => onSimulate(event.target.checked),
             }),
-            h('span', null, text(t, 'simulate', 'Simulator'))
+            h('span', null, text(t, 'simulate', '模拟器'))
           ),
           h('div', { style: { ...styles.muted, marginTop: 4 } }, text(t, 'simulateHint', '')),
           status && status.simulated === true
@@ -395,16 +314,16 @@ window.__ModuleLoader__.load({
             ? h('div', { style: { ...styles.muted, marginTop: 6 } }, text(t, 'serialMissing', ''))
             : null,
           h('div', { style: { ...styles.row, marginTop: 8 } },
-            h('span', { style: styles.label }, text(t, 'protocol', 'Protocol')),
+            h('span', { style: styles.label }, text(t, 'protocol', '协议版本')),
             h('span', { style: styles.value }, String(status && status.protocolVersion !== undefined ? status.protocolVersion : '—'))
           ),
           connection.wifiManagement ? h('div', null,
-            row('lastWifiFailure', connection.lastWifiFailure ? t('wifi_' + connection.lastWifiFailure) : t('wifiNoFailure')),
+            row('lastWifiFailure', connection.lastWifiFailure ? text(t, 'wifi_' + connection.lastWifiFailure, '未知的无线错误') : t('wifiNoFailure')),
             h('button', { type: 'button', style: styles.btn, disabled: busy, onClick: props.onWifiInfo }, t('wifiDiagnostics'))
           ) : null
         ),
 
-        error ? h('div', { style: styles.error }, text(t, 'errorPrefix', 'Error') + '：' + error) : null
+        error ? h('div', { style: styles.error }, text(t, 'errorPrefix', '出错了') + '：' + (/\p{Script=Han}/u.test(error) ? error : '无法完成插件请求，请重试')) : null
       )
     }
 
@@ -413,7 +332,7 @@ window.__ModuleLoader__.load({
       const call = async (endpoint, payload) => {
         const response = await connection.rpc.call(CHANNEL, endpoint, payload)
         if (!response || response.ok !== true) {
-          throw new Error(response && response.error ? response.error.message : 'RPC failed')
+          throw new Error(response && response.error ? response.error.message : '无法完成插件请求，请重试')
         }
         return response.value
       }
@@ -504,13 +423,9 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'connection', 'locale'],
+      inject: ['slots', 'connection'],
       apply(inner) {
-        const translate = inner.locale.bind(NS)
-        inner.effect(
-          () => inner.locale.register(NS, { zh: zh, en: en }),
-          'dsh-bamboo: locale dictionaries'
-        )
+        const translate = key => zh[key]
         const Settings = makeContainer(inner.connection, translate)
         inner.slots.inject('settings.section', () => inner.slots.register(
           {
