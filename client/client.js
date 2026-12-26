@@ -41,6 +41,12 @@ window.__ModuleLoader__.load({
       'clock': '设备时钟',
       'clockYes': '已校时',
       'clockNo': '等待校时',
+      battery: '邦布电量',
+      batteryLevel: (bars) => bars + ' / 4 格',
+      batteryVoltage: '电池电压',
+      batteryDiagnosticVoltage: '诊断估算电压（待标定）',
+      batteryLow: '电量偏低，请准备充电。',
+      batteryCritical: '电量极低，请充电。',
       'lastWifiFailure': '最近一次无线失败',
       'wifiDiagnostics': '读取设备排障信息',
       'wifiNoFailure': '暂无记录',
@@ -134,6 +140,10 @@ window.__ModuleLoader__.load({
         maxWidth: 320,
       },
       dot: { width: 8, height: 8, borderRadius: 999, display: 'inline-block', marginRight: 6 },
+      battery: { display: 'inline-flex', gap: 3, verticalAlign: 'middle', marginRight: 8 },
+      batteryBar: { width: 8, height: 10, border: '1px solid currentColor', borderRadius: 2, boxSizing: 'border-box' },
+      batteryAlert: { fontSize: 13, fontWeight: 600 },
+      screenReader: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' },
       error: { color: 'var(--dsw-alias-state-error-primary)', fontSize: 12, lineHeight: 1.6, marginTop: 8 },
     }
 
@@ -156,6 +166,12 @@ window.__ModuleLoader__.load({
       const { status, sessions, busy, error, onRefresh, onSelect, onRescan, onSimulate, t } = props
       const connection = status && status.connection ? status.connection : {}
       const kind = connection.kind || 'stopped'
+      const battery = connection.battery
+      const level = battery?.validity === 'valid' ? battery.bars : null
+      const batteryAlert = { low: 'batteryLow', critical: 'batteryCritical' }[battery?.alert]
+      const batteryNotice = connection.batteryNotice?.alert === battery?.alert ? batteryAlert : null
+      const batteryColor = battery?.alert === 'critical' ? 'var(--dsw-alias-state-error-primary)'
+        : battery?.alert === 'low' ? 'var(--dsw-alias-state-warn-primary)' : 'inherit'
       const stored = Array.isArray(connection.storedNetworks) ? connection.storedNetworks : []
       const replacing = connection.savedNetworks === 5 &&
         !!props.wifiSsid && !stored.some(network => network.name === props.wifiSsid)
@@ -193,6 +209,18 @@ window.__ModuleLoader__.load({
         h('div', { style: styles.block },
           h('div', { style: styles.blockTitle }, text(t, 'connection', '连接情况')),
           connectionRow,
+          level !== null ? row('battery', h('span', null,
+            h('span', { style: { ...styles.battery, color: batteryColor }, 'aria-hidden': true },
+              [1, 2, 3, 4].map(bar => h('span', {
+                key: bar,
+                style: { ...styles.batteryBar, background: bar <= level ? 'currentColor' : 'transparent' },
+              }))
+            ),
+            t('batteryLevel')(level)
+          )) : null,
+          batteryAlert ? h('div', { style: { ...styles.batteryAlert, color: batteryColor } }, t(batteryAlert)) : null,
+          h('span', { role: 'status', style: styles.screenReader }, batteryNotice
+            ? h('span', { key: connection.batteryNotice.id }, t(batteryNotice)) : null),
           typeof connection.clockSynced === 'boolean'
             ? row('clock', t(connection.clockSynced ? 'clockYes' : 'clockNo')) : null,
           Number.isInteger(connection.savedNetworks) ? row('wifiCount', String(connection.savedNetworks)) : null,
@@ -317,6 +345,8 @@ window.__ModuleLoader__.load({
             h('span', { style: styles.label }, text(t, 'protocol', '协议版本')),
             h('span', { style: styles.value }, String(status && status.protocolVersion !== undefined ? status.protocolVersion : '—'))
           ),
+          battery ? row(battery.validity === 'valid' ? 'batteryVoltage' : 'batteryDiagnosticVoltage',
+            (battery.millivolts / 1000).toFixed(3) + ' V') : null,
           connection.wifiManagement ? h('div', null,
             row('lastWifiFailure', connection.lastWifiFailure ? text(t, 'wifi_' + connection.lastWifiFailure, '未知的无线错误') : t('wifiNoFailure')),
             h('button', { type: 'button', style: styles.btn, disabled: busy, onClick: props.onWifiInfo }, t('wifiDiagnostics'))

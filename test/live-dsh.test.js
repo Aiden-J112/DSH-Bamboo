@@ -57,8 +57,13 @@ test('USB 探测不会抢占无线，握手接管和拔线恢复都只同步当�
   await clock.advance(0)
   assert.equal(bridge.getStatus().transport, 'wifi')
 
+  const low = { validity: 'valid', millivolts: 3550, bars: 1, alert: 'low' }
+  const critical = { validity: 'valid', millivolts: 3400, bars: 1, alert: 'critical' }
+  const pong = (transport, battery) => transport.receive(JSON.stringify({ v: 1, type: 'pong', battery }) + '\n')
+  pong(first, low)
+  assert.deepEqual(bridge.getStatus().battery, low)
+
   // A port may appear before the attached device sends a recognized hello.
-  first.receive('{"v":1,"type":"pong"}\n')
   available = true
   await clock.advance(3000)
   assert.equal(first.isClosed(), false)
@@ -69,6 +74,8 @@ test('USB 探测不会抢占无线，握手接管和拔线恢复都只同步当�
   assert.equal(bridge.getStatus().transport, 'wifi')
   assert.equal(first.isClosed(), false)
   assert.deepEqual(usb.writes().slice(-2).map(frame => frame.type), ['hello-ack', 'clock-sync'])
+  pong(usb, critical)
+  assert.deepEqual(bridge.getStatus().battery, low)
 
   snapshot = { sessionId: 'agent', running: false, seq: 2 }
   await clock.advance(1000)
@@ -85,6 +92,12 @@ test('USB 探测不会抢占无线，握手接管和拔线恢复都只同步当�
   }) + '\n')
   assert.equal(bridge.getStatus().transport, 'usb')
   assert.equal(first.isClosed(), true)
+  assert.equal(bridge.getStatus().battery, null)
+  pong(first, critical)
+  assert.equal(bridge.getStatus().battery, null)
+  pong(usb, low)
+  assert.deepEqual(bridge.getStatus().battery, low)
+  assert.equal(bridge.getStatus().batteryNotice, null)
   assert.equal(latest.phase, 'idle')
   assert.equal(usb.writes().some(frame => frame.type === 'event'), false)
 

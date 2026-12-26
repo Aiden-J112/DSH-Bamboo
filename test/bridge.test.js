@@ -425,3 +425,78 @@ test('设备重启和 USB 重连后读回新握手的档位，忽略旧确认', 
   usb.receive(oldAck)
   assert.equal(bridge.getStatus().brightness, 0)
 })
+
+for (const kind of ['serial', 'wifi']) {
+  test(`电量只显示当前有效读数，告警升级和恢复在 ${kind} 上遵循同一顺序`, async () => {
+    const clock = createFakeClock()
+    let device
+    const open = () => (device = createFakeTransport())
+    const bridge = createBridge({
+      clock,
+      links: { async listCandidates() { return kind === 'serial' ? [{ path: 'COM9', kind }] : [] }, open },
+      wifi: kind === 'wifi' ? { connect: open } : undefined,
+      source: sourceOf(null),
+    })
+    const hello = () => device.receive('{"v":1,"type":"hello","device":"stackchan","liveDsh":true,"bootId":42}\n')
+    const pong = battery => device.receive(JSON.stringify({ v: 1, type: 'pong', clockSynced: true, battery }) + '\n')
+    const status = () => bridge.getStatus()
+    const low = { validity: 'valid', millivolts: 3550, bars: 1, alert: 'low' }
+    const critical = { validity: 'valid', millivolts: 3400, bars: 1, alert: 'critical' }
+    const normal = { validity: 'valid', millivolts: 4000, bars: 4, alert: 'normal' }
+    const diagnostic = { validity: 'unknown', millivolts: 3780 }
+
+    bridge.start()
+    await clock.advance(500)
+    hello()
+    await clock.advance(0)
+    assert.equal(status().battery, null)
+    pong()
+    assert.equal(status().battery, null)
+    assert.equal(status().clockSynced, true)
+    pong(diagnostic)
+    assert.deepEqual(status().battery, diagnostic)
+    assert.equal(status().batteryNotice, null)
+    pong({ validity: 'invalid', bars: 0, alert: 'critical' })
+    assert.equal(status().battery, null)
+    assert.equal(status().batteryNotice, null)
+    pong(low)
+    assert.deepEqual(status().battery, low)
+    const first = status().batteryNotice
+    assert.equal(first.alert, 'low')
+    pong(low)
+    assert.strictEqual(status().batteryNotice, first)
+
+    await clock.advance(5000)
+    assert.equal(status().kind, 'connected')
+    assert.equal(status().battery, null)
+    assert.equal(status().batteryNotice, null)
+    pong(low)
+    assert.deepEqual(status().battery, low)
+    assert.equal(status().batteryNotice, null)
+    device.close() // The device may shut Wi-Fi down before sending the critical reading.
+    assert.equal(status().kind, 'disconnected')
+    assert.equal(status().battery, null)
+    assert.equal(status().batteryNotice, null)
+
+    await clock.advance(DEFAULT_CONFIG.scanIntervalMs)
+    hello()
+    await clock.advance(0)
+    assert.equal(status().battery, null)
+    pong(low)
+    assert.deepEqual(status().battery, low)
+    assert.equal(status().batteryNotice, null)
+    pong(critical)
+    assert.deepEqual(status().battery, critical)
+    assert.equal(status().batteryNotice.alert, 'critical')
+    assert.ok(status().batteryNotice.id > first.id)
+    pong(normal)
+    assert.deepEqual(status().battery, normal)
+    assert.equal(status().batteryNotice, null)
+    pong(low)
+    assert.equal(status().batteryNotice.alert, 'low')
+    pong()
+    assert.equal(status().battery, null)
+    assert.equal(status().batteryNotice, null)
+    bridge.stop()
+  })
+}
