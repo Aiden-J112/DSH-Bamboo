@@ -43,7 +43,11 @@ window.__ModuleLoader__.load({
       'clockNo': '等待校时',
       battery: '邦布电量',
       readBattery: '查看电池电量',
-      batteryEstimate: '本次估算电压（待标定）',
+      batteryEstimate: '估算电量',
+      batteryEstimateValue: percent => '约 ' + percent + '%',
+      batteryEstimateUsb: '接 USB 时，估算电量可能偏高。',
+      batteryEstimateUnavailable: '本次读数无法估算电量。',
+      batteryReadVoltage: '本次电压（排障）',
       batteryUnavailable: '暂无有效电压读数，请确认电池已接好。',
       batteryUpgrade: '升级邦布固件后可读取电池电量。',
       batteryLevel: (bars) => bars + ' / 4 格',
@@ -104,6 +108,24 @@ window.__ModuleLoader__.load({
       connectionFailed: '读不到连接状态',
     }
 
+    // Approximate 1S LiPo reference, not a discharge characterization of this battery.
+    // https://www.cdmfc.org/archives/jun20/html/lipo_voltage.html
+    const batteryCurve = [
+      [3270, 0], [3690, 10], [3750, 20], [3800, 40], [3840, 50], [3870, 60],
+      [3950, 70], [4020, 80], [4110, 90], [4200, 100],
+    ]
+
+    function estimateBatteryPercent(millivolts) {
+      if (!Number.isInteger(millivolts) || millivolts < 3000 || millivolts > 4300) return null
+      const next = batteryCurve.findIndex(([voltage]) => millivolts <= voltage)
+      if (next < 0) return 100
+      if (next === 0) return 0
+      const [lowVoltage, lowPercent] = batteryCurve[next - 1]
+      const [highVoltage, highPercent] = batteryCurve[next]
+      const percent = lowPercent + (millivolts - lowVoltage) / (highVoltage - lowVoltage) * (highPercent - lowPercent)
+      return Math.round(percent / 10) * 10
+    }
+
     const styles = {
       card: {
         background: 'var(--dsw-alias-bg-layer-1)',
@@ -147,6 +169,12 @@ window.__ModuleLoader__.load({
       dot: { width: 8, height: 8, borderRadius: 999, display: 'inline-block', marginRight: 6 },
       battery: { display: 'inline-flex', gap: 3, verticalAlign: 'middle', marginRight: 8 },
       batteryBar: { width: 8, height: 10, border: '1px solid currentColor', borderRadius: 2, boxSizing: 'border-box' },
+      batteryGaugeValue: { display: 'inline-flex', alignItems: 'center', gap: 8, whiteSpace: 'nowrap' },
+      batteryGauge: { display: 'inline-flex', alignItems: 'center' },
+      batteryGaugeBody: { display: 'inline-block', width: 26, height: 13, padding: 2, boxSizing: 'border-box',
+        border: '1px solid currentColor', borderRadius: 3 },
+      batteryGaugeTip: { width: 2, height: 5, background: 'currentColor', borderRadius: '0 1px 1px 0' },
+      batteryGaugeFill: { display: 'block', height: '100%', background: 'currentColor', borderRadius: 1 },
       batteryAlert: { fontSize: 13, fontWeight: 600 },
       screenReader: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clipPath: 'inset(50%)' },
       error: { color: 'var(--dsw-alias-state-error-primary)', fontSize: 12, lineHeight: 1.6, marginTop: 8 },
@@ -173,6 +201,7 @@ window.__ModuleLoader__.load({
       const kind = connection.kind || 'stopped'
       const battery = connection.battery
       const reading = kind === 'connected' ? connection.batteryReading : null
+      const estimatedPercent = estimateBatteryPercent(reading?.millivolts)
       const level = battery?.validity === 'valid' ? battery.bars : null
       const batteryAlert = { low: 'batteryLow', critical: 'batteryCritical' }[battery?.alert]
       const batteryNotice = connection.batteryNotice?.alert === battery?.alert ? batteryAlert : null
@@ -229,9 +258,18 @@ window.__ModuleLoader__.load({
             ? h('span', { key: connection.batteryNotice.id }, t(batteryNotice)) : null),
           typeof connection.clockSynced === 'boolean'
             ? row('clock', t(connection.clockSynced ? 'clockYes' : 'clockNo')) : null,
-          reading?.millivolts != null
-            ? row('batteryEstimate', (reading.millivolts / 1000).toFixed(2) + ' V')
-            : reading ? h('div', { role: 'status', style: styles.muted }, t('batteryUnavailable')) : null,
+          reading ? h('div', { role: 'status' },
+            estimatedPercent !== null
+              ? row('batteryEstimate', h('span', { style: styles.batteryGaugeValue },
+                  h('span', { style: styles.batteryGauge, 'aria-hidden': true },
+                    h('span', { style: styles.batteryGaugeBody },
+                      h('span', { style: { ...styles.batteryGaugeFill, width: estimatedPercent + '%' } })),
+                    h('span', { style: styles.batteryGaugeTip })),
+                  t('batteryEstimateValue')(estimatedPercent)))
+              : h('div', { style: styles.muted }, t(reading.millivolts == null ? 'batteryUnavailable' : 'batteryEstimateUnavailable')),
+            estimatedPercent !== null && connection.transport === 'usb'
+              ? h('div', { style: styles.muted }, t('batteryEstimateUsb')) : null
+          ) : null,
           Number.isInteger(connection.savedNetworks) ? row('wifiCount', String(connection.savedNetworks)) : null,
           connection.wifiNetwork ? row('wifiNetwork', connection.wifiNetwork) : null,
           connection.message ? h('div', { style: styles.muted }, connection.message) : null,
@@ -362,6 +400,8 @@ window.__ModuleLoader__.load({
             h('span', { style: styles.label }, text(t, 'protocol', '协议版本')),
             h('span', { style: styles.value }, String(status && status.protocolVersion !== undefined ? status.protocolVersion : '—'))
           ),
+          reading?.millivolts != null
+            ? row('batteryReadVoltage', (reading.millivolts / 1000).toFixed(2) + ' V') : null,
           battery ? row(battery.validity === 'valid' ? 'batteryVoltage' : 'batteryDiagnosticVoltage',
             (battery.millivolts / 1000).toFixed(3) + ' V') : null,
           connection.wifiManagement ? h('div', null,

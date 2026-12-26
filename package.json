@@ -1,6 +1,6 @@
 {
   "name": "dsh-bamboo",
-  "version": "0.3.0-dev.27",
+  "version": "0.3.0-dev.28",
   "private": true,
   "description": "通过 USB 或 Wi-Fi 将本机时间和 DSH Agent 状态同步到桌面机器人。",
   "type": "module",

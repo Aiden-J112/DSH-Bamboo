@@ -4,20 +4,20 @@
 
 ## 安装开发候选
 
-本分支的 DSH-Bamboo **0.3.0-dev.27** 开发候选配套 StackChan **0.5.2** 电量候选固件，适用于 Windows x64 和 DSH 桌面版。旧版 v0.2.0 发布包用于旧版 USB 流程。
+本分支的 DSH-Bamboo **0.3.0-dev.28** 开发候选配套 StackChan **0.5.2** 电量候选固件，适用于 Windows x64 和 DSH 桌面版。旧版 v0.2.0 发布包用于旧版 USB 流程。
 
 1. 在同一台电脑上至少打开过一次 DSH 桌面版，再从系统托盘完全退出。停用旧版 `stackchan-bridge`，更新机器人固件。
-2. 在插件源码目录运行 `npm pack` 生成本地 `dsh-bamboo-0.3.0-dev.27.tgz`，把下方路径换成包的绝对路径，在 PowerShell 执行。
+2. 在插件源码目录运行 `npm pack` 生成本地 `dsh-bamboo-0.3.0-dev.28.tgz`，把下方路径换成包的绝对路径，在 PowerShell 执行。
 
 ```powershell
-dsh plugin --profile desktop add 'C:/path/to/dsh-bamboo-0.3.0-dev.27.tgz'
+dsh plugin --profile desktop add 'C:/path/to/dsh-bamboo-0.3.0-dev.28.tgz'
 ```
 
 也可在「插件 → 添加插件 → 本地目录」中选择直接包含候选 `package.json` 的文件夹并启用。安装后保留该文件夹。
 
 3. 打开 DSH，用 USB 数据线连接机器人，进入「设置 → DSH-Bamboo」。确认连接方式为 USB、固件为 0.5.2、设备已校时。
 
-接好电池后，在「连接情况」点击「查看电池电量」，可通过当前 USB 或 Wi-Fi 连接读取一次估算电压。结果保留到下次读取或连接中断。
+接好电池后，在「连接情况」点击「查看电池电量」。USB 和 Wi-Fi 均支持单次读取。设置页用电池图标和百分比显示粗略估算，原电压保留在「模拟与排障」。估算使用通用单节锂聚合物电池参考曲线，以 10% 为单位显示。接 USB 时读数可能偏高。结果保留到下次读取或连接中断。
 
 ## 首次配网和使用
 
