@@ -41,10 +41,10 @@ export function mountSettingsCard(rpc) {
     setInterval: fn => { refresh = fn; return 1 },
     clearInterval() {},
   })
-  const render = () => {
+  const tree = () => {
     nextHook = 0
-    return JSON.stringify(Settings())
+    return Settings()
   }
-  render()
-  return { render, refresh: () => refresh() }
+  tree()
+  return { tree, render: () => JSON.stringify(tree()), refresh: () => refresh() }
 }

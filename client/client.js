@@ -42,6 +42,10 @@ window.__ModuleLoader__.load({
       'clockYes': '已校时',
       'clockNo': '等待校时',
       battery: '邦布电量',
+      readBattery: '查看电池电量',
+      batteryEstimate: '本次估算电压（待标定）',
+      batteryUnavailable: '暂无有效电压读数，请确认电池已接好。',
+      batteryUpgrade: '升级邦布固件后可读取电池电量。',
       batteryLevel: (bars) => bars + ' / 4 格',
       batteryVoltage: '电池电压',
       batteryDiagnosticVoltage: '诊断估算电压（待标定）',
@@ -168,6 +172,7 @@ window.__ModuleLoader__.load({
       const connection = status && status.connection ? status.connection : {}
       const kind = connection.kind || 'stopped'
       const battery = connection.battery
+      const reading = kind === 'connected' ? connection.batteryReading : null
       const level = battery?.validity === 'valid' ? battery.bars : null
       const batteryAlert = { low: 'batteryLow', critical: 'batteryCritical' }[battery?.alert]
       const batteryNotice = connection.batteryNotice?.alert === battery?.alert ? batteryAlert : null
@@ -224,6 +229,9 @@ window.__ModuleLoader__.load({
             ? h('span', { key: connection.batteryNotice.id }, t(batteryNotice)) : null),
           typeof connection.clockSynced === 'boolean'
             ? row('clock', t(connection.clockSynced ? 'clockYes' : 'clockNo')) : null,
+          reading?.millivolts != null
+            ? row('batteryEstimate', (reading.millivolts / 1000).toFixed(2) + ' V')
+            : reading ? h('div', { role: 'status', style: styles.muted }, t('batteryUnavailable')) : null,
           Number.isInteger(connection.savedNetworks) ? row('wifiCount', String(connection.savedNetworks)) : null,
           connection.wifiNetwork ? row('wifiNetwork', connection.wifiNetwork) : null,
           connection.message ? h('div', { style: styles.muted }, connection.message) : null,
@@ -237,7 +245,15 @@ window.__ModuleLoader__.load({
           h('div', { style: { marginTop: 10 } },
             h('button', { type: 'button', style: styles.btn, onClick: onRescan, disabled: busy === true },
               text(t, 'rescan', '重新查找设备')
-            )
+            ),
+            h('button', {
+              type: 'button',
+              style: { ...styles.btn, marginLeft: 8 },
+              onClick: props.onReadBattery,
+              disabled: busy === true || kind !== 'connected' || connection.batteryRead !== true,
+            }, t('readBattery')),
+            kind === 'connected' && connection.batteryRead !== true && connection.transport !== 'simulator'
+              ? h('div', { style: { ...styles.muted, marginTop: 4 } }, t('batteryUpgrade')) : null
           )
         ),
 
@@ -425,6 +441,7 @@ window.__ModuleLoader__.load({
               } else if (endpoint === 'wifi-reset-arm') {
                 setResetToken(next.token)
               } else {
+                refreshes.current.status = ++refreshes.current.next
                 setStatus(next)
               }
             }
@@ -445,6 +462,7 @@ window.__ModuleLoader__.load({
           onRefresh: () => { void refresh(true) },
           onSelect: (sessionId) => { void act('select', { sessionId }) },
           onRescan: () => { void act('rescan', {}) },
+          onReadBattery: () => { void act('battery-read', {}) },
           onBrightness: level => { void act('brightness', { level }) },
           wifiNetworks,
           wifiSsid,

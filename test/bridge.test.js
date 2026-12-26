@@ -567,3 +567,51 @@ for (const kind of ['serial', 'wifi']) {
     bridge.stop()
   })
 }
+
+for (const kind of ['serial', 'wifi']) {
+  test(`单次电压读取使用当前 ${kind} 链路并与心跳读数分开`, async () => {
+    const clock = createFakeClock()
+    let device
+    const open = () => (device = createFakeTransport())
+    const bridge = createBridge({
+      clock,
+      links: { async listCandidates() { return kind === 'serial' ? [{ path: 'COM9', kind }] : [] }, open },
+      wifi: kind === 'wifi' ? { connect: open } : undefined,
+      source: sourceOf(null),
+    })
+    const receive = frame => device.receive(JSON.stringify({ v: 1, ...frame }) + '\n')
+    const status = () => bridge.getStatus()
+    bridge.start()
+    await clock.advance(500)
+    receive({ type: 'hello', device: 'stackchan', bootId: 42 })
+    await clock.advance(0)
+    await assert.rejects(bridge.readBattery(), /升级/)
+    assert.equal(device.writes().some(frame => frame.type === 'battery-read'), false)
+    receive({ type: 'hello', device: 'stackchan', bootId: 43, batteryRead: true })
+    await clock.advance(0)
+    assert.equal(status().batteryRead, true)
+
+    const reading = bridge.readBattery()
+    const command = device.writes().at(-1)
+    assert.equal(command.type, 'battery-read')
+    receive({ type: 'battery-read-ack', id: command.id + 1, millivolts: 4000 })
+    assert.equal(status().batteryReading, null)
+    receive({ type: 'battery-read-ack', id: command.id, millivolts: 3780 })
+    await reading
+    receive({ type: 'pong' })
+    assert.deepEqual(status().batteryReading, { millivolts: 3780 })
+    assert.equal(status().battery, null)
+
+    const second = bridge.readBattery()
+    receive({ type: 'battery-read-ack', id: device.writes().at(-1).id, millivolts: null })
+    await second
+    assert.deepEqual(status().batteryReading, { millivolts: null })
+    const timedOut = assert.rejects(bridge.readBattery(), /未返回电压/)
+    await clock.advance(3000)
+    await timedOut
+    const closing = assert.rejects(bridge.readBattery(), /断开/)
+    device.close()
+    await closing
+    assert.equal(status().batteryReading, null)
+  })
+}
