@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { EventEmitter } from 'node:events'
+import { Readable } from 'node:stream'
 
+import { apply } from '../lib/index.js'
 import { createRpcHandler } from '../lib/rpc.js'
 import { toSnapshot, describeStateError } from '../lib/dsh-source.js'
 
@@ -11,6 +14,38 @@ function post(channel, endpoint, payload, rpcId = 'r1') {
     body: JSON.stringify({ type: 'client-request', rpcId, method: endpoint, payload }),
   })
 }
+
+test('插件 status RPC 不依赖 DSH 会话控制器', async () => {
+  let handler
+  let dispose
+  let listCalls = 0
+  const controller = { async list() { listCalls++; throw new Error('sessions unavailable') } }
+  apply({
+    get: name => name === 'sessionController' ? controller : undefined,
+    on: () => () => {},
+    webServer: { register: route => { handler = route.handler } },
+    effect: fn => { dispose = fn() },
+  }, { autoStart: false })
+  try {
+    const request = Readable.from([Buffer.from(JSON.stringify({
+      type: 'client-request', rpcId: 'r1', method: 'status', payload: {},
+    }))])
+    request.url = '/dsh-bamboo/status'
+    request.method = 'POST'
+    request.headers = { host: 'localhost:14258', 'content-type': 'application/json' }
+    const response = new EventEmitter()
+    response.writeHead = () => {}
+    const chunks = []
+    response.write = chunk => { chunks.push(chunk); return true }
+    response.end = () => {}
+    await handler(request, response)
+    const { result } = JSON.parse(Buffer.concat(chunks).toString())
+    assert.equal(result.value.connection.kind, 'stopped')
+    assert.equal(listCalls, 0)
+  } finally {
+    dispose()
+  }
+})
 
 test('RPC 通道把端点转发给 handler 并包回 server-response', async () => {
   const calls = []

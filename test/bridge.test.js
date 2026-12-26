@@ -1,4 +1,7 @@
 import test from 'node:test'
+import { readFileSync } from 'node:fs'
+import { setImmediate } from 'node:timers/promises'
+import { mountSettingsCard } from './support/settings-card.js'
 import assert from 'node:assert/strict'
 
 import { createBridge, DEFAULT_CONFIG } from '../lib/bridge.js'
@@ -426,6 +429,9 @@ test('设备重启和 USB 重连后读回新握手的档位，忽略旧确认', 
   assert.equal(bridge.getStatus().brightness, 0)
 })
 
+const firmwareBatteryFrames = readFileSync(new URL('./fixtures/battery-pong.jsonl', import.meta.url), 'utf8')
+  .trimEnd().split('\n')
+
 for (const kind of ['serial', 'wifi']) {
   test(`电量只显示当前有效读数，告警升级和恢复在 ${kind} 上遵循同一顺序`, async () => {
     const clock = createFakeClock()
@@ -438,8 +444,21 @@ for (const kind of ['serial', 'wifi']) {
       source: sourceOf(null),
     })
     const hello = () => device.receive('{"v":1,"type":"hello","device":"stackchan","liveDsh":true,"bootId":42}\n')
-    const pong = battery => device.receive(JSON.stringify({ v: 1, type: 'pong', clockSynced: true, battery }) + '\n')
+    const [unknownFrame, diagnosticFrame, invalidFrame, lowFrame, criticalFrame, normalFrame] = firmwareBatteryFrames
+    const pong = (frame = '{"v":1,"type":"pong"}') => device.receive(frame + '\n')
     const status = () => bridge.getStatus()
+    const card = mountSettingsCard({
+      call: async (_channel, endpoint) => ({
+        ok: true,
+        value: endpoint === 'status' ? { connection: status() } : { items: [] },
+      }),
+    })
+    const cardText = async () => {
+      card.refresh()
+      await setImmediate()
+      return card.render()
+    }
+    const alertCount = (rendered, alert) => rendered.split(alert).length - 1
     const low = { validity: 'valid', millivolts: 3550, bars: 1, alert: 'low' }
     const critical = { validity: 'valid', millivolts: 3400, bars: 1, alert: 'critical' }
     const normal = { validity: 'valid', millivolts: 4000, bars: 4, alert: 'normal' }
@@ -452,51 +471,99 @@ for (const kind of ['serial', 'wifi']) {
     assert.equal(status().battery, null)
     pong()
     assert.equal(status().battery, null)
+    pong(unknownFrame)
     assert.equal(status().clockSynced, true)
-    pong(diagnostic)
+    pong(diagnosticFrame)
     assert.deepEqual(status().battery, diagnostic)
     assert.equal(status().batteryNotice, null)
-    pong({ validity: 'invalid', bars: 0, alert: 'critical' })
+    const diagnosticCard = await cardText()
+    assert.match(diagnosticCard, /诊断估算电压（待标定）.*3\.780 V/)
+    assert.doesNotMatch(diagnosticCard, /邦布电量/)
+    pong(invalidFrame)
     assert.equal(status().battery, null)
     assert.equal(status().batteryNotice, null)
-    pong(low)
+    assert.doesNotMatch(await cardText(), /邦布电量|电池电压|诊断估算电压/)
+    pong(lowFrame)
     assert.deepEqual(status().battery, low)
     const first = status().batteryNotice
     assert.equal(first.alert, 'low')
-    pong(low)
+    const lowCard = await cardText()
+    assert.match(lowCard, /1 \/ 4 格.*3\.550 V/)
+    assert.equal(alertCount(lowCard, '电量偏低，请准备充电。'), 2)
+    pong(lowFrame)
     assert.strictEqual(status().batteryNotice, first)
+    assert.equal(await cardText(), lowCard)
 
     await clock.advance(5000)
     assert.equal(status().kind, 'connected')
     assert.equal(status().battery, null)
     assert.equal(status().batteryNotice, null)
-    pong(low)
+    assert.doesNotMatch(await cardText(), /邦布电量|电量偏低/)
+    pong(lowFrame)
     assert.deepEqual(status().battery, low)
     assert.equal(status().batteryNotice, null)
     device.close() // The device may shut Wi-Fi down before sending the critical reading.
     assert.equal(status().kind, 'disconnected')
     assert.equal(status().battery, null)
     assert.equal(status().batteryNotice, null)
+    const disconnectedCard = await cardText()
+    assert.match(disconnectedCard, /未连接/)
+    assert.doesNotMatch(disconnectedCard, /邦布电量|电量极低/)
 
     await clock.advance(DEFAULT_CONFIG.scanIntervalMs)
     hello()
     await clock.advance(0)
     assert.equal(status().battery, null)
-    pong(low)
+    pong(lowFrame)
     assert.deepEqual(status().battery, low)
     assert.equal(status().batteryNotice, null)
-    pong(critical)
+    assert.equal(alertCount(await cardText(), '电量偏低，请准备充电。'), 1)
+    pong(criticalFrame)
     assert.deepEqual(status().battery, critical)
     assert.equal(status().batteryNotice.alert, 'critical')
     assert.ok(status().batteryNotice.id > first.id)
-    pong(normal)
+    const criticalCard = await cardText()
+    assert.match(criticalCard, /1 \/ 4 格.*3\.400 V/)
+    assert.equal(alertCount(criticalCard, '电量极低，请充电。'), 2)
+    pong(normalFrame)
     assert.deepEqual(status().battery, normal)
     assert.equal(status().batteryNotice, null)
-    pong(low)
+    const normalCard = await cardText()
+    assert.match(normalCard, /4 \/ 4 格.*4\.000 V/)
+    assert.doesNotMatch(normalCard, /电量偏低|电量极低/)
+    pong(lowFrame)
     assert.equal(status().batteryNotice.alert, 'low')
     pong()
     assert.equal(status().battery, null)
     assert.equal(status().batteryNotice, null)
+    bridge.stop()
+  })
+}
+
+for (const kind of ['serial', 'wifi']) {
+  test(`电量在 DSH 会话读取失败时仍从已连接的 ${kind} 更新`, async () => {
+    const clock = createFakeClock()
+    const device = createFakeTransport()
+    const bridge = createBridge({
+      clock,
+      links: {
+        listCandidates: async () => kind === 'serial' ? [{ path: device.path, kind }] : [],
+        open: async () => device,
+      },
+      wifi: kind === 'wifi' ? { connect: async () => device } : undefined,
+      source: { read: async () => ({ error: 'unavailable' }) },
+    })
+    bridge.start()
+    await clock.advance(500)
+    device.receive('{"v":1,"type":"hello","device":"stackchan","liveDsh":true,"usbSnapshotAck":true}\n')
+    await clock.advance(0)
+    assert.match(bridge.getStatus().message, /unavailable/)
+    const battery = { validity: 'valid', millivolts: 3550, bars: 1, alert: 'low' }
+    device.receive(JSON.stringify({ v: 1, type: 'pong', battery }) + '\n')
+    assert.deepEqual(bridge.getStatus().battery, battery)
+    await clock.advance(5000)
+    assert.equal(bridge.getStatus().kind, 'connected')
+    assert.equal(bridge.getStatus().battery, null)
     bridge.stop()
   })
 }

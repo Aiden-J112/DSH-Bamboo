@@ -193,3 +193,29 @@ test('USB 重新配对保留已存网络，状态不暴露电脑配对凭据', a
   assert.equal(bridge.getStatus().paired, true)
   assert.equal(JSON.stringify(bridge.getStatus()).includes(request.key), false)
 })
+
+test('USB scanning reports critical battery using the original request id', async () => {
+  const { bridge, usb, reply } = await setup()
+  const scan = bridge.scanWifi()
+  reply(usb.writes().at(-1), { result: 'battery-critical' })
+  await assert.rejects(scan, /电量极低，请充电/)
+})
+
+test('critical battery cancels only the matching wireless verification after ready', async () => {
+  let signal
+  const { usb, receive, start } = await setup({
+    probe: async options => {
+      signal = options.signal
+      return new Promise(() => {})
+    },
+  })
+  const { pending, ready } = start()
+  await ready()
+  const { id } = usb.writes().find(frame => frame.type === 'wifi-start')
+  receive({ type: 'wifi-start-ack', id: id + 1, result: 'battery-critical' })
+  assert.equal(signal.aborted, false)
+  receive({ type: 'wifi-start-ack', id, result: 'battery-critical' })
+  await assert.rejects(pending, /电量极低，请充电/)
+  assert.equal(signal.aborted, true)
+  assert.equal(usb.writes().some(frame => frame.type === 'wifi-save'), false)
+})

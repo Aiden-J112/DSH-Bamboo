@@ -1,0 +1,6 @@
+{"v":1,"type":"pong","clockSynced":true,"battery":{"validity":"unknown"}}
+{"v":1,"type":"pong","clockSynced":true,"battery":{"validity":"unknown","millivolts":3780}}
+{"v":1,"type":"pong","clockSynced":true,"battery":{"validity":"invalid"}}
+{"v":1,"type":"pong","clockSynced":true,"battery":{"validity":"valid","millivolts":3550,"bars":1,"alert":"low"}}
+{"v":1,"type":"pong","clockSynced":true,"battery":{"validity":"valid","millivolts":3400,"bars":1,"alert":"critical"}}
+{"v":1,"type":"pong","clockSynced":true,"battery":{"validity":"valid","millivolts":4000,"bars":4,"alert":"normal"}}

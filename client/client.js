@@ -56,6 +56,7 @@ window.__ModuleLoader__.load({
       'wifi_probe-failed': '无线验证未取得 DSH 当前状态',
       'wifi_save-failed': '设备未能保存配置',
       'wifi_verification-interrupted': '配网验证中断',
+      'wifi_battery-critical': '机器人电量极低，设备已停止 Wi-Fi，请充电后重试',
       'wifi_network-disconnected': 'Wi-Fi 已断开',
       'wifi_peer-not-found': '本网络未取得配对电脑的 DSH 状态',
       'wifi_peer-lost': '配对电脑的连接已中断',
@@ -372,22 +373,35 @@ window.__ModuleLoader__.load({
         const [sessions, setSessions] = useState([])
         const [busy, setBusy] = useState(false)
         const [error, setError] = useState(null)
+        const [statusError, setStatusError] = useState(null)
+        const [sessionsError, setSessionsError] = useState(null)
         const [wifiNetworks, setWifiNetworks] = useState([])
         const [wifiSsid, setWifiSsid] = useState('')
         const [resetToken, setResetToken] = useState('')
         const mounted = useRef(true)
+        const refreshes = useRef({ next: 0, status: 0, sessions: 0 })
 
-        const refresh = useCallback(async (clearError = false) => {
-          try {
-            const results = await Promise.all([call('status', {}), call('sessions', {})])
-            if (!mounted.current) return
-            setStatus(results[0])
-            setSessions(results[1] && Array.isArray(results[1].items) ? results[1].items : [])
-            if (clearError) setError(null)
-          } catch (failure) {
-            if (!mounted.current) return
-            setError(failure && failure.message ? failure.message : String(failure))
+        const refresh = useCallback((clearError = false) => {
+          if (clearError) setError(null)
+          const order = refreshes.current
+          const sequence = ++order.next
+          async function refreshEndpoint(endpoint, applyValue, applyError) {
+            try {
+              const value = await call(endpoint, {})
+              if (!mounted.current || sequence < order[endpoint]) return
+              order[endpoint] = sequence
+              applyValue(value)
+              applyError(null)
+            } catch (failure) {
+              if (!mounted.current || sequence < order[endpoint]) return
+              order[endpoint] = sequence
+              applyError(failure?.message ?? String(failure))
+            }
           }
+          void refreshEndpoint('status', setStatus, setStatusError)
+          void refreshEndpoint('sessions', value => {
+            setSessions(Array.isArray(value?.items) ? value.items : [])
+          }, setSessionsError)
         }, [])
 
         useEffect(() => {
@@ -426,7 +440,7 @@ window.__ModuleLoader__.load({
           status,
           sessions,
           busy,
-          error,
+          error: error ?? statusError ?? sessionsError,
           t: translate,
           onRefresh: () => { void refresh(true) },
           onSelect: (sessionId) => { void act('select', { sessionId }) },

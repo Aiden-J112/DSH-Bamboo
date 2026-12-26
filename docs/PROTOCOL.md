@@ -197,6 +197,8 @@
 
 入网限时 15 秒，服务就绪后的设备验证窗口为 18 秒。电脑侧端到端等待最长 38 秒。USB 桥接断线或固件重启时，插件取消无线请求。斑梨板的 CH343 转接不提供固件可用的拔线通知，设备用约 8 秒 USB 活动期限清理临时配网。无有效的 USB 保存请求时，设备保留原有网络。失败后可用 USB 重试。认证或连接失败不等于密码错误。
 
+设备进入极低电量会关闭 Wi-Fi。仍活跃的 USB 会话会收到对应扫描或配网原请求 ID 的 `result: "battery-critical"` 终止回执。配网即使已返回 `ready`，验证中仍可收到同一个 `wifi-start-ack` 的终止结果。若设备已经处理 `wifi-save`，原保存请求仍会收到实际保存结果。当前候选插件会提示充电后再试，旧版插件沿用其失败提示和超时行为。
+
 Wi-Fi 密码只在本机设置表单和 USB 配网请求中短暂使用，由设备保存成功的配置。USB `hello` 用 `networkHex` 回报当前连接的网络名，用 `storedNetworkHexes` 回报已存网络名。电脑在当前用户目录的 `.dsh-bamboo/wireless-identity` 保存配对名和密钥，Windows 使用 `LOCALAPPDATA`。设备或电脑连接状态中没有密码或密钥。
 
 ### Saved network and pairing management
@@ -224,3 +226,6 @@ passwords nor the pairing key.
 These are USB requests with an `id` and a matching `<type>-ack`. Status and
 confirmed mutations return `result: "ok"`. Wireless control sessions accept
 no management commands.
+
+The device returns `result: "battery-critical"` when the power lock prevents a
+Wi-Fi operation. `wifi-info` remains available over USB.
