@@ -2,20 +2,34 @@
 
 让桌面机器人跟着 DeepSeek Harness（DSH）的工作节奏变化。机器人可通过 USB 或 Wi-Fi 同步本机时间，显示空闲、工作中或等待输入。任务结束时，它会做一次收工动作。
 
-## 安装或升级
+## 在 DSH 里安装
 
-DSH-Bamboo **0.3.0** 配套 StackChan **0.5.2** 固件，适用于 Windows x64 和 DSH 桌面版。旧版 v0.2.0 发布包用于旧版 USB 流程。
+适用于 Windows x64 和 DeepSeek Harness 桌面版。插件 **0.3.0** 配套 StackChan **0.5.2** 固件。首次配网需要一根能传数据的 USB 线。
 
-1. 在同一台电脑上至少打开过一次 DSH 桌面版，再从系统托盘完全退出。停用旧版 `stackchan-bridge`，更新机器人固件。
-2. 在 PowerShell 中执行以下命令，安装 GitHub 发布包。
+1. 打开 DSH 的「插件 → 添加插件」。如果装过旧版，先在已安装列表停用并卸载旧版 DSH-Bamboo，停用 `stackchan-bridge`，避免同时占用串口。
+2. 将下面整行粘贴到「添加插件」输入框，点击「安装」。这个链接固定安装正式版 0.3.0。
+
+   ```text
+   https://github.com/Aiden-J112/DSH-Bamboo/releases/download/v0.3.0/dsh-bamboo-0.3.0.tgz
+   ```
+
+3. 在已安装列表确认 DSH-Bamboo 已启用，按界面提示重启 DSH。
+4. 用 USB 数据线连接机器人，打开「设置 → DSH-Bamboo」。看到连接方式为 USB、固件为 0.5.2、设备已校时，即可使用。只用 USB 时可以跳过配网。
+
+<details>
+<summary>其他安装方式（任选一种）</summary>
+
+- **本地目录**　下载 [v0.3.0 源码 ZIP](https://github.com/Aiden-J112/DSH-Bamboo/archive/refs/tags/v0.3.0.zip) 并解压。在「添加插件」输入框粘贴直接包含 `package.json` 的文件夹绝对路径，安装后保留该文件夹。
+- **PowerShell**　至少打开过一次 DSH 桌面版，再从系统托盘完全退出，运行以下命令后重新打开 DSH。
 
 ```powershell
 dsh plugin --profile desktop add https://github.com/Aiden-J112/DSH-Bamboo/releases/download/v0.3.0/dsh-bamboo-0.3.0.tgz
 ```
 
-也可在「插件 → 添加插件 → 本地目录」中选择直接包含 `package.json` 的文件夹并启用。安装后保留该文件夹。
+</details>
 
-3. 打开 DSH，用 USB 数据线连接机器人，进入「设置 → DSH-Bamboo」。确认连接方式为 USB、固件为 0.5.2、设备已校时。
+## 查看电量
+
 
 接好电池后，在「连接情况」点击「查看电池电量」。USB 和 Wi-Fi 均支持单次读取。设置页用电池图标和百分比显示粗略估算，原电压保留在「模拟与排障」。估算使用通用单节锂聚合物电池参考曲线，以 10% 为单位显示。接 USB 时读数可能偏高。结果保留到下次读取或连接中断。
 
