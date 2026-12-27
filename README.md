@@ -2,18 +2,18 @@
 
 让桌面机器人跟着 DeepSeek Harness（DSH）的工作节奏变化。机器人可通过 USB 或 Wi-Fi 同步本机时间，显示空闲、工作中或等待输入。任务结束时，它会做一次收工动作。
 
-## 安装开发候选
+## 安装或升级
 
-本分支的 DSH-Bamboo **0.3.0-dev.28** 开发候选配套 StackChan **0.5.2** 电量候选固件，适用于 Windows x64 和 DSH 桌面版。旧版 v0.2.0 发布包用于旧版 USB 流程。
+DSH-Bamboo **0.3.0** 配套 StackChan **0.5.2** 固件，适用于 Windows x64 和 DSH 桌面版。旧版 v0.2.0 发布包用于旧版 USB 流程。
 
 1. 在同一台电脑上至少打开过一次 DSH 桌面版，再从系统托盘完全退出。停用旧版 `stackchan-bridge`，更新机器人固件。
-2. 在插件源码目录运行 `npm pack` 生成本地 `dsh-bamboo-0.3.0-dev.28.tgz`，把下方路径换成包的绝对路径，在 PowerShell 执行。
+2. 在 PowerShell 中执行以下命令，安装 GitHub 发布包。
 
 ```powershell
-dsh plugin --profile desktop add 'C:/path/to/dsh-bamboo-0.3.0-dev.28.tgz'
+dsh plugin --profile desktop add https://github.com/Aiden-J112/DSH-Bamboo/releases/download/v0.3.0/dsh-bamboo-0.3.0.tgz
 ```
 
-也可在「插件 → 添加插件 → 本地目录」中选择直接包含候选 `package.json` 的文件夹并启用。安装后保留该文件夹。
+也可在「插件 → 添加插件 → 本地目录」中选择直接包含 `package.json` 的文件夹并启用。安装后保留该文件夹。
 
 3. 打开 DSH，用 USB 数据线连接机器人，进入「设置 → DSH-Bamboo」。确认连接方式为 USB、固件为 0.5.2、设备已校时。
 
@@ -30,7 +30,7 @@ dsh plugin --profile desktop add 'C:/path/to/dsh-bamboo-0.3.0-dev.28.tgz'
 
 - **找不到 USB 设备**　确认 USB 线能传数据，关闭占用串口的工具，停用旧版 `stackchan-bridge`，再重新连接。
 - **无线验证失败**　核对 Wi-Fi 密码，确认电脑和机器人能在局域网互访。在 USB 接入时可从「模拟与排障」读取最近一次无线失败。USB 下可修改或忘记已存网络。替换网络时设备会在新配置验证成功后再保存。
-- **电量极低，配网中断**　设备会停止 Wi-Fi。充电至设备恢复普通模式后，可通过 USB 重新配网。固件提供有效电量时，连接卡显示四格电量，排障区可查看电压。断线后卡片清除电量。
+- **电量极低，配网中断**　设备会停止 Wi-Fi。充电至设备恢复普通模式后，可通过 USB 重新配网。固件提供有效电量时，连接卡显示电池图标和估算百分比，排障区可查看电压。断线后卡片清除电量。
 - **换了电脑**　用 USB 连接新电脑，选择「重新配对此电脑」。旧电脑随即失去无线连接权限。「清除设备配置」会清除已存网络、电脑配对和时区偏移，需在设置页二次确认。
 - **会话不对**　在设置中手动选择要观察的会话。同一时间只显示一个会话。
 - **卸载**　在已安装插件列表中停用并移除 DSH-Bamboo。
